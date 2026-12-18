@@ -9,6 +9,7 @@ import { useToast } from '../../components/ui/toast';
 import { useConfirm } from '../../components/ui/confirm-dialog';
 import { Pencil, Trash2, Plus, Check, X, Search, BookOpen, CalendarClock, Globe, Zap, Link2, HelpCircle, ListChecks } from 'lucide-react';
 import useMediaQuery from '../../hooks/useMediaQuery';
+import { toLocalInput, fromLocalInput } from '../../lib/datetime';
 import { useOnTasksChanged } from '../../hooks/useAppSettings';
 import BottomSheet from '../../components/mobile/BottomSheet';
 import {
@@ -59,7 +60,7 @@ export default function AdminTaskList() {
 
   const saveSchedule = async (id) => {
     try {
-      const { data } = await axios.patch(`/api/tasks/${id}`, { scheduled_at: editSchedule || null });
+      const { data } = await axios.patch(`/api/tasks/${id}`, { scheduled_at: fromLocalInput(editSchedule) });
       setTasks(prev => prev.map(t => t.id === id ? { ...t, ...data } : t));
       setEditingId(null);
     } catch {
@@ -245,7 +246,7 @@ export default function AdminTaskList() {
                       </div>
                     ) : (
                       <button
-                        onClick={() => { setEditingId(task.id); setEditSchedule(task.scheduled_at ? task.scheduled_at.slice(0, 16) : ''); }}
+                        onClick={() => { setEditingId(task.id); setEditSchedule(toLocalInput(task.scheduled_at)); }}
                         className="text-muted-foreground hover:text-foreground text-xs"
                       >
                         {task.scheduled_at ? new Date(task.scheduled_at).toLocaleString() : '—'}
@@ -405,7 +406,7 @@ function TaskListApp({
               {/* Schedule (tap to change) */}
               <button
                 type="button"
-                onClick={() => { setEditingId(task.id); setEditSchedule(task.scheduled_at ? task.scheduled_at.slice(0, 16) : ''); }}
+                onClick={() => { setEditingId(task.id); setEditSchedule(toLocalInput(task.scheduled_at)); }}
                 className="mt-3 w-full h-10 px-3 rounded-xl bg-muted/60 flex items-center gap-2 text-sm text-foreground active:scale-[0.98] transition-transform"
               >
                 <CalendarClock size={16} className="text-primary shrink-0" />

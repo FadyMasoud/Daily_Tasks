@@ -204,10 +204,20 @@ router.get('/:id', auth, async (req, res) => {
   }
 });
 
+// Times arrive as ISO strings (UTC, from the admin form). Turn them into Dates so
+// mysql2 writes them in UTC (pool timezone '+00:00'). Returns undefined if invalid.
+function parseSchedule(value) {
+  if (value === null || value === '') return null;
+  const d = new Date(value);
+  return isNaN(d) ? undefined : d;
+}
+
 // POST /api/tasks — create task (admin)
 router.post('/', auth, adminOnly, async (req, res) => {
   const { title, title_ar, description, description_ar, requires_previous = 0, auto_schedule = 0, scheduled_at } = req.body;
   if (!title_ar) return res.status(400).json({ message: 'اسم القراءة (عربي) مطلوب' });
+  const schedule = scheduled_at === undefined ? null : parseSchedule(scheduled_at);
+  if (schedule === undefined) return res.status(400).json({ message: 'Invalid scheduled_at' });
 
   try {
     const [result] = await pool.execute(
@@ -215,7 +225,7 @@ router.post('/', auth, adminOnly, async (req, res) => {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [title || title_ar, title_ar, description || null, description_ar || null,
        requires_previous ? 1 : 0, auto_schedule ? 1 : 0,
-       scheduled_at || null, req.user.id]
+       schedule, req.user.id]
     );
     const [newTask] = await pool.execute('SELECT * FROM tasks WHERE id = ?', [result.insertId]);
     res.status(201).json(newTask[0]);
@@ -294,7 +304,11 @@ router.patch('/:id', auth, adminOnly, async (req, res) => {
     if (description !== undefined) { fields.push('description = ?'); values.push(description); }
     if (description_ar !== undefined) { fields.push('description_ar = ?'); values.push(description_ar); }
     if (requires_previous !== undefined) { fields.push('requires_previous = ?'); values.push(requires_previous ? 1 : 0); }
-    if (scheduled_at !== undefined) { fields.push('scheduled_at = ?'); values.push(scheduled_at); }
+    if (scheduled_at !== undefined) {
+      const schedule = parseSchedule(scheduled_at);
+      if (schedule === undefined) return res.status(400).json({ message: 'Invalid scheduled_at' });
+      fields.push('scheduled_at = ?'); values.push(schedule);
+    }
     if (auto_schedule !== undefined) { fields.push('auto_schedule = ?'); values.push(auto_schedule ? 1 : 0); }
     if (is_published !== undefined) { fields.push('is_published = ?'); values.push(is_published ? 1 : 0); }
 

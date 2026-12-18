@@ -8,6 +8,7 @@ import { Label } from '../../components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { useToast } from '../../components/ui/toast';
 import { notifyTasksChanged } from '../../hooks/useAppSettings';
+import { toLocalInput, fromLocalInput } from '../../lib/datetime';
 import {
   Upload, FileSpreadsheet, Download, Pencil, Plus,
   Trash2, ChevronUp, ChevronDown,
@@ -61,7 +62,7 @@ export default function UploadTask() {
           description_ar: data.description_ar || '',
           auto_schedule: !!data.auto_schedule,
           requires_previous: !!data.requires_previous,
-          scheduled_at: data.scheduled_at ? data.scheduled_at.slice(0, 16) : '',
+          scheduled_at: toLocalInput(data.scheduled_at),
         });
         setExistingQuestions(data.questions || []);
       })
@@ -201,14 +202,14 @@ export default function UploadTask() {
           ...form,
           auto_schedule: form.auto_schedule ? 1 : 0,
           requires_previous: form.requires_previous ? 1 : 0,
-          scheduled_at: form.scheduled_at || null,
+          scheduled_at: fromLocalInput(form.scheduled_at),
         });
       } else {
         const { data: task } = await axios.post('/api/tasks', {
           ...form,
           auto_schedule: form.auto_schedule ? 1 : 0,
           requires_previous: form.requires_previous ? 1 : 0,
-          scheduled_at: form.scheduled_at || null,
+          scheduled_at: fromLocalInput(form.scheduled_at),
         });
         taskId = task.id;
       }

@@ -25,4 +25,11 @@ const pool = mysql.createPool({
   timezone: '+00:00',
 });
 
+// Keep every session in UTC, so NOW() / CURRENT_TIMESTAMP (the cron publish check and
+// created_at defaults) match the UTC values mysql2 reads and writes — even when the
+// MySQL server itself runs on local time.
+pool.pool.on('connection', conn => {
+  conn.query("SET time_zone = '+00:00'");
+});
+
 module.exports = pool;
