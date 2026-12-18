@@ -86,7 +86,7 @@ export default function SplashScreen() {
             />
           ))}
         </div>
-        <p className="text-[11px] text-white/60">جميع الحقوق محفوظة © FEQ · All Rights Reserved</p>
+        <p className="text-[11px] text-white/60"><bdi>جميع الحقوق محفوظة</bdi> · <bdi dir="ltr">© FEQ · All Rights Reserved</bdi></p>
       </div>
     </div>
   );

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BookOpen, Eye, EyeOff, Languages, Moon, Sun, Loader2 } from 'lucide-react';
 import { useTheme, useLanguageToggle } from '../../hooks/useAppSettings';
+import Copyright from '../Copyright';
 
 // Round, icon-only button on the brand header.
 function HeaderButton({ label, onClick, children }) {
@@ -61,8 +62,8 @@ export default function AuthLayout({ title, subtitle, children, footer }) {
         <main className="relative -mt-8 flex-1 flex flex-col bg-background rounded-t-[2rem] dark:border-t dark:border-white/[0.06] px-6 pt-7 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
           <div className="flex-1 motion-safe:animate-tab-in">{children}</div>
           {footer}
-          <p className="mt-6 text-center text-[11px] text-muted-foreground">
-            جميع الحقوق محفوظة © FEQ · All Rights Reserved
+          <p className="mt-5 text-center text-[11px]">
+            <Copyright />
           </p>
         </main>
       </div>

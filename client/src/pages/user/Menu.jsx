@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme, useLanguageToggle, useLogout } from '../../hooks/useAppSettings';
 import { useInstallPrompt } from '../../hooks/useInstallPrompt';
 import { EgyptFlag, USAFlag } from '../../components/Flags';
+import Copyright from '../../components/Copyright';
 
 // One big tappable row with an icon tile, label, value and a trailing control.
 function Row({ icon, iconClass = 'bg-primary/10 text-primary', label, value, trailing, onClick, danger }) {
@@ -153,8 +154,8 @@ export default function UserMenu() {
         />
       </div>
 
-      <p className="text-center text-xs text-muted-foreground pt-2 pb-4">
-        جميع الحقوق محفوظة © FEQ · All Rights Reserved
+      <p className="text-center text-xs pt-1 pb-4">
+        <Copyright />
       </p>
     </div>
   );
