@@ -40,14 +40,14 @@ export default function TaskUserDetail() {
       {/* Back */}
       <button
         onClick={() => navigate('/admin/submissions')}
-        className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-6 transition-colors"
+        className="hidden lg:flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-6 transition-colors"
       >
         <ArrowRight size={14} />
         العودة إلى الإجابات
       </button>
 
       {/* Classic header card */}
-      <div className="rounded-md border border-border bg-card overflow-hidden mb-6 shadow-sm">
+      <div className="rounded-md max-lg:rounded-2xl border border-border bg-card overflow-hidden mb-6 shadow-sm">
         {/* Burgundy title bar */}
         <div className="bg-primary px-6 py-4">
           <div className="flex items-start gap-3">
@@ -89,7 +89,7 @@ export default function TaskUserDetail() {
         {data.answers.length === 0 ? (
           <p className="text-center text-muted-foreground py-8">لا توجد إجابات</p>
         ) : data.answers.map((ans, i) => (
-          <Card key={i} className="overflow-hidden">
+          <Card key={i} className="overflow-hidden max-lg:rounded-2xl">
             <CardContent className="p-0">
               {/* Question */}
               <div className="flex items-start gap-3 px-5 pt-4 pb-3 bg-muted/30 border-b border-border">

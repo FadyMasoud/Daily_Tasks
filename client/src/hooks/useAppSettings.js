@@ -68,8 +68,16 @@ export function useLogout() {
 export const TASKS_CHANGED = 'app:tasks-changed';
 export const notifyTasksChanged = () => window.dispatchEvent(new Event(TASKS_CHANGED));
 export function useOnTasksChanged(handler) {
+  useAppEvent(TASKS_CHANGED, handler);
+}
+
+/** Fired after a post is created or edited so the kept-alive admin posts list refreshes. */
+export const POSTS_CHANGED = 'app:posts-changed';
+export const notifyPostsChanged = () => window.dispatchEvent(new Event(POSTS_CHANGED));
+
+export function useAppEvent(name, handler) {
   useEffect(() => {
-    window.addEventListener(TASKS_CHANGED, handler);
-    return () => window.removeEventListener(TASKS_CHANGED, handler);
-  }, [handler]);
+    window.addEventListener(name, handler);
+    return () => window.removeEventListener(name, handler);
+  }, [name, handler]);
 }

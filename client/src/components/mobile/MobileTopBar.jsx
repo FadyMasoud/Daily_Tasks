@@ -33,7 +33,7 @@ function IconButton({ label, onClick, children }) {
  *  - Detail screens: back arrow + title.
  * `hidden` slides it out of view while scrolling down.
  */
-export default function MobileTopBar({ title, onBack, hidden }) {
+export default function MobileTopBar({ title, onBack, hidden, menuPath = '/user/menu' }) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const [dark, setDark] = useTheme();
@@ -59,7 +59,7 @@ export default function MobileTopBar({ title, onBack, hidden }) {
             </IconButton>
           ) : (
             <Link
-              to="/user/menu"
+              to={menuPath}
               aria-label={t('menu_title')}
               className="w-9 h-9 rounded-full bg-white/10 border border-white/35 text-sm font-semibold flex items-center justify-center shrink-0 active:scale-90 transition-transform"
             >

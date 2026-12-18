@@ -1,8 +1,8 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
-import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
 import UserShell from './components/UserShell';
+import AdminShell from './components/AdminShell';
 import SplashScreen from './components/splash/SplashScreen';
 
 import Login           from './pages/Login';
@@ -28,14 +28,6 @@ function RootRedirect() {
   return <Navigate to={user.role === 'admin' ? '/admin/tasks' : '/user/feed'} replace />;
 }
 
-function Protected({ adminOnly: onlyAdmin, children }) {
-  return (
-    <ProtectedRoute adminOnly={onlyAdmin}>
-      <Layout>{children}</Layout>
-    </ProtectedRoute>
-  );
-}
-
 export default function App() {
   return (
     <>
@@ -45,15 +37,18 @@ export default function App() {
       <Route path="/login"    element={<Login />} />
       <Route path="/register" element={<Register />} />
 
-      {/* Admin */}
-      <Route path="/admin/tasks"       element={<Protected adminOnly><AdminTaskList /></Protected>} />
-      <Route path="/admin/upload"      element={<Protected adminOnly><UploadTask /></Protected>} />
-      <Route path="/admin/submissions" element={<Protected adminOnly><AdminSubmissions /></Protected>} />
-      <Route path="/admin/submissions/:taskId/user/:userId" element={<Protected adminOnly><TaskUserDetail /></Protected>} />
-      <Route path="/admin/users"       element={<Protected adminOnly><AdminUsers /></Protected>} />
-      <Route path="/admin/posts"       element={<Protected adminOnly><AdminPosts /></Protected>} />
-      <Route path="/admin/posts/create" element={<Protected adminOnly><PostEditor /></Protected>} />
-      <Route path="/admin/posts/:id/edit" element={<Protected adminOnly><PostEditor /></Protected>} />
+      {/* Admin — app-style shell on phones/tablets, classic layout on large screens */}
+      <Route element={<ProtectedRoute adminOnly><AdminShell /></ProtectedRoute>}>
+        <Route path="/admin/tasks"       element={<AdminTaskList />} />
+        <Route path="/admin/upload"      element={<UploadTask />} />
+        <Route path="/admin/submissions" element={<AdminSubmissions />} />
+        <Route path="/admin/submissions/:taskId/user/:userId" element={<TaskUserDetail />} />
+        <Route path="/admin/users"       element={<AdminUsers />} />
+        <Route path="/admin/posts"       element={<AdminPosts />} />
+        <Route path="/admin/posts/create" element={<PostEditor />} />
+        <Route path="/admin/posts/:id/edit" element={<PostEditor />} />
+        <Route path="/admin/menu"        element={<UserMenu />} />
+      </Route>
 
       {/* User — app-style shell on phones/tablets, classic layout on large screens */}
       <Route element={<ProtectedRoute><UserShell /></ProtectedRoute>}>

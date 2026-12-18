@@ -10,7 +10,48 @@ import { Select } from '../../components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { useToast } from '../../components/ui/toast';
 import { useConfirm } from '../../components/ui/confirm-dialog';
-import { Search, Plus, Pencil, Trash2, ShieldCheck, X } from 'lucide-react';
+import { Search, Plus, Pencil, Trash2, ShieldCheck, X, Users as UsersIcon, Mail, CalendarDays } from 'lucide-react';
+import useMediaQuery from '../../hooks/useMediaQuery';
+import BottomSheet from '../../components/mobile/BottomSheet';
+import { SearchBar, Segmented, SheetField, SheetButtons, Fab, Avatar, CardSkeleton, EmptyState } from '../../components/mobile/AdminParts';
+
+// Add/edit form container: a dialog on large screens, a bottom sheet in the phone app.
+function FormPanel({ isLarge, open, onClose, title, icon, children }) {
+  if (isLarge) {
+    return (
+      <Dialog open={open} onClose={onClose}>
+        <DialogContent onClose={onClose}>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">{icon}{title}</DialogTitle>
+          </DialogHeader>
+          {children}
+        </DialogContent>
+      </Dialog>
+    );
+  }
+  return (
+    <BottomSheet open={open} onClose={onClose} title={title}>
+      <div className="p-4 overflow-y-auto">{children}</div>
+    </BottomSheet>
+  );
+}
+
+// iOS-style switch button.
+function Switch({ on, onClick, label, disabled }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      onClick={onClick}
+      disabled={disabled}
+      className={`relative w-12 h-7 rounded-full transition-colors shrink-0 disabled:opacity-50 ${on ? 'bg-[hsl(var(--success))]' : 'bg-border'}`}
+    >
+      <span className={`absolute top-0.5 w-6 h-6 rounded-full bg-white shadow transition-[inset-inline-start] duration-200 ${on ? 'start-[1.375rem]' : 'start-0.5'}`} />
+    </button>
+  );
+}
 
 const EMPTY_ADMIN = { username: '', email: '', password: '', language: 'ar' };
 
@@ -20,6 +61,8 @@ export default function AdminUsers() {
   const { toast } = useToast();
   const { confirm } = useConfirm();
   const isAr = i18n.language === 'ar';
+  const isLarge = useMediaQuery('(min-width: 1024px)');
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   const [users, setUsers]   = useState([]);
   const [loading, setLoading] = useState(true);
@@ -144,6 +187,229 @@ export default function AdminUsers() {
   const fmtDate = (d) => d ? new Date(d).toLocaleDateString(isAr ? 'ar-EG' : 'en-US',
     { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 
+  const panels = (
+    <>
+      {/* ── Add admin dialog ── */}
+      <FormPanel
+        isLarge={isLarge}
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        title={t('add_admin')}
+        icon={<ShieldCheck size={18} className="text-primary" />}
+      >
+          <form onSubmit={submitAdd} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label>{t('username')} *</Label>
+              <Input value={addForm.username} onChange={e => setAddForm(f => ({ ...f, username: e.target.value }))} required />
+            </div>
+            <div className="space-y-1.5">
+              <Label>{t('email')} *</Label>
+              <Input type="email" value={addForm.email} onChange={e => setAddForm(f => ({ ...f, email: e.target.value }))} required />
+            </div>
+            <div className="space-y-1.5">
+              <Label>{t('password')} *</Label>
+              <Input type="password" value={addForm.password} onChange={e => setAddForm(f => ({ ...f, password: e.target.value }))} required />
+            </div>
+            <div className="space-y-1.5">
+              <Label>{t('language')}</Label>
+              <Select value={addForm.language} onChange={e => setAddForm(f => ({ ...f, language: e.target.value }))}>
+                <option value="ar">العربية</option>
+                <option value="en">English</option>
+              </Select>
+            </div>
+            <div className="flex gap-3 justify-end pt-1 max-lg:[&>button]:flex-1 max-lg:[&>button]:h-12 max-lg:[&>button]:rounded-xl">
+              <Button type="button" variant="outline" onClick={() => setAddOpen(false)}>{t('cancel')}</Button>
+              <Button type="submit" disabled={saving}>{saving ? t('saving') : t('add_admin')}</Button>
+            </div>
+          </form>
+      </FormPanel>
+
+      {/* ── Edit user dialog ── */}
+      <FormPanel
+        isLarge={isLarge}
+        open={!!editUser}
+        onClose={() => setEditUser(null)}
+        title={t('edit_user')}
+        icon={<Pencil size={16} className="text-primary" />}
+      >
+          {editUser && (
+            <form onSubmit={submitEdit} className="space-y-4">
+              <div className="space-y-1.5">
+                <Label>{t('username')}</Label>
+                <Input value={editUser.username} onChange={e => setEditUser(u => ({ ...u, username: e.target.value }))} required />
+              </div>
+              <div className="space-y-1.5">
+                <Label>{t('email')}</Label>
+                <Input type="email" value={editUser.email} onChange={e => setEditUser(u => ({ ...u, email: e.target.value }))} required />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label>{t('role_col')}</Label>
+                  <Select
+                    value={editUser.role}
+                    onChange={e => setEditUser(u => ({ ...u, role: e.target.value }))}
+                    disabled={editUser.id === me?.id}
+                  >
+                    <option value="user">{isAr ? 'مستخدم' : 'User'}</option>
+                    <option value="admin">{isAr ? 'مسؤول' : 'Admin'}</option>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label>{t('status')}</Label>
+                  <Select
+                    value={editUser.active ? '1' : '0'}
+                    onChange={e => setEditUser(u => ({ ...u, active: e.target.value === '1' }))}
+                    disabled={editUser.id === me?.id}
+                  >
+                    <option value="1">{t('active_status')}</option>
+                    <option value="0">{t('inactive_status')}</option>
+                  </Select>
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label>{t('new_password_optional')}</Label>
+                <Input type="password" value={editUser._password}
+                  onChange={e => setEditUser(u => ({ ...u, _password: e.target.value }))}
+                  placeholder={isAr ? 'اتركه فارغاً لعدم التغيير' : 'Leave blank to keep current'} />
+              </div>
+              <div className="flex gap-3 justify-end pt-1 max-lg:[&>button]:flex-1 max-lg:[&>button]:h-12 max-lg:[&>button]:rounded-xl">
+                <Button type="button" variant="outline" onClick={() => setEditUser(null)}>{t('cancel')}</Button>
+                <Button type="submit" disabled={saving}>{saving ? t('saving') : t('save_changes')}</Button>
+              </div>
+            </form>
+          )}
+      </FormPanel>
+    </>
+  );
+
+  if (!isLarge) {
+    const counts = { all: users.length, active: users.filter(u => u.active).length };
+    counts.inactive = counts.all - counts.active;
+    return (
+      <div className="space-y-4">
+        <SearchBar
+          value={search}
+          onChange={setSearch}
+          placeholder={isAr ? 'بحث بالاسم أو البريد...' : 'Search name or email...'}
+          clearLabel={isAr ? 'مسح البحث' : 'Clear search'}
+          onFilter={() => setSheetOpen(true)}
+          filterCount={roleFilter !== 'all' ? 1 : 0}
+          filterLabel={t('filter')}
+        />
+        <Segmented
+          label={t('status')}
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={[
+            { key: 'all',      label: isAr ? 'الكل' : 'All',  count: counts.all },
+            { key: 'active',   label: t('active_status'),     count: counts.active },
+            { key: 'inactive', label: t('inactive_status'),   count: counts.inactive },
+          ]}
+        />
+
+        {hasFilters && (
+          <div className="flex items-center justify-between px-1">
+            <p className="text-xs text-muted-foreground">{filtered.length} / {users.length} {isAr ? 'نتيجة' : 'results'}</p>
+            <button type="button" onClick={clearAll} className="text-xs font-bold text-primary flex items-center gap-1 active:scale-95">
+              <X size={13} />{isAr ? 'مسح الفلاتر' : 'Clear filters'}
+            </button>
+          </div>
+        )}
+
+        <div className="space-y-3">
+          {loading ? (
+            Array.from({ length: 4 }, (_, i) => <CardSkeleton key={i} />)
+          ) : filtered.length === 0 ? (
+            <EmptyState icon={UsersIcon} text={hasFilters ? (isAr ? 'لا توجد نتائج مطابقة' : 'No matching results') : (isAr ? 'لا يوجد مستخدمون' : 'No users')} />
+          ) : filtered.map(u => {
+            const isMe = u.id === me?.id;
+            return (
+              <article key={u.id} className="bg-card border border-border rounded-2xl p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.05)] motion-safe:animate-tab-in">
+                <div className="flex items-center gap-3">
+                  <Avatar name={u.username} />
+                  <div className="min-w-0 flex-1">
+                    <p className="flex items-center gap-1.5 min-w-0">
+                      <span className="font-bold text-[0.95rem] text-foreground truncate">{u.username}</span>
+                      {isMe && <span className="text-[11px] text-muted-foreground shrink-0">({isAr ? 'أنت' : 'you'})</span>}
+                      {u.role === 'admin' && (
+                        <span className="h-5 px-1.5 rounded-md bg-primary/10 text-primary text-[10px] font-bold inline-flex items-center gap-0.5 shrink-0">
+                          <ShieldCheck size={11} />{isAr ? 'مسؤول' : 'Admin'}
+                        </span>
+                      )}
+                    </p>
+                    <p className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5 min-w-0">
+                      <Mail size={12} className="shrink-0" /><span className="truncate" dir="ltr">{u.email}</span>
+                    </p>
+                  </div>
+                  <Switch
+                    on={!!u.active}
+                    onClick={() => toggleActive(u)}
+                    disabled={isMe}
+                    label={t('toggle_active')}
+                  />
+                </div>
+                <div className="mt-3 pt-3 border-t border-border flex items-center gap-2">
+                  <span className={`text-xs font-bold ${u.active ? 'text-[hsl(var(--success))]' : 'text-[hsl(var(--warning))]'}`}>
+                    {u.active ? t('active_status') : t('inactive_status')}
+                  </span>
+                  <span className="text-[11px] text-muted-foreground flex items-center gap-1">
+                    <CalendarDays size={12} />{fmtDate(u.created_at)}
+                  </span>
+                  <div className="ms-auto flex items-center gap-1 -me-1">
+                    <button
+                      type="button"
+                      onClick={() => setEditUser({ ...u, _password: '' })}
+                      aria-label={t('edit_user')}
+                      className="w-9 h-9 rounded-full flex items-center justify-center text-muted-foreground active:bg-accent active:scale-90 transition-transform"
+                    >
+                      <Pencil size={16} />
+                    </button>
+                    {!isMe && (
+                      <button
+                        type="button"
+                        onClick={() => deleteUser(u)}
+                        aria-label={t('delete')}
+                        className="w-9 h-9 rounded-full flex items-center justify-center text-muted-foreground active:bg-destructive/10 active:text-destructive active:scale-90 transition-transform"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+
+        <Fab onClick={() => { setAddForm(EMPTY_ADMIN); setAddOpen(true); }} icon={ShieldCheck} label={t('add_admin')} />
+
+        <BottomSheet open={sheetOpen} onClose={() => setSheetOpen(false)} title={t('filter')}>
+          <div className="p-4 space-y-4">
+            <SheetField label={t('role_col')}>
+              <Segmented
+                value={roleFilter}
+                onChange={setRoleFilter}
+                options={[
+                  { key: 'all',   label: isAr ? 'الكل' : 'All' },
+                  { key: 'admin', label: isAr ? 'مسؤول' : 'Admin' },
+                  { key: 'user',  label: isAr ? 'مستخدم' : 'User' },
+                ]}
+              />
+            </SheetField>
+            <SheetButtons
+              onClear={() => setRoleFilter('all')}
+              onDone={() => setSheetOpen(false)}
+              clearLabel={isAr ? 'مسح' : 'Clear'}
+              doneLabel={isAr ? 'تم' : 'Done'}
+            />
+          </div>
+        </BottomSheet>
+
+        {panels}
+      </div>
+    );
+  }
+
   if (loading) return <div className="p-8 text-center text-muted-foreground">{t('loading')}</div>;
 
   return (
@@ -255,98 +521,7 @@ export default function AdminUsers() {
         </p>
       )}
 
-      {/* ── Add admin dialog ── */}
-      <Dialog open={addOpen} onClose={() => setAddOpen(false)}>
-        <DialogContent onClose={() => setAddOpen(false)}>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <ShieldCheck size={18} className="text-primary" />{t('add_admin')}
-            </DialogTitle>
-          </DialogHeader>
-          <form onSubmit={submitAdd} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label>{t('username')} *</Label>
-              <Input value={addForm.username} onChange={e => setAddForm(f => ({ ...f, username: e.target.value }))} required />
-            </div>
-            <div className="space-y-1.5">
-              <Label>{t('email')} *</Label>
-              <Input type="email" value={addForm.email} onChange={e => setAddForm(f => ({ ...f, email: e.target.value }))} required />
-            </div>
-            <div className="space-y-1.5">
-              <Label>{t('password')} *</Label>
-              <Input type="password" value={addForm.password} onChange={e => setAddForm(f => ({ ...f, password: e.target.value }))} required />
-            </div>
-            <div className="space-y-1.5">
-              <Label>{t('language')}</Label>
-              <Select value={addForm.language} onChange={e => setAddForm(f => ({ ...f, language: e.target.value }))}>
-                <option value="ar">العربية</option>
-                <option value="en">English</option>
-              </Select>
-            </div>
-            <div className="flex gap-3 justify-end pt-1">
-              <Button type="button" variant="outline" onClick={() => setAddOpen(false)}>{t('cancel')}</Button>
-              <Button type="submit" disabled={saving}>{saving ? t('saving') : t('add_admin')}</Button>
-            </div>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* ── Edit user dialog ── */}
-      <Dialog open={!!editUser} onClose={() => setEditUser(null)}>
-        <DialogContent onClose={() => setEditUser(null)}>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Pencil size={16} className="text-primary" />{t('edit_user')}
-            </DialogTitle>
-          </DialogHeader>
-          {editUser && (
-            <form onSubmit={submitEdit} className="space-y-4">
-              <div className="space-y-1.5">
-                <Label>{t('username')}</Label>
-                <Input value={editUser.username} onChange={e => setEditUser(u => ({ ...u, username: e.target.value }))} required />
-              </div>
-              <div className="space-y-1.5">
-                <Label>{t('email')}</Label>
-                <Input type="email" value={editUser.email} onChange={e => setEditUser(u => ({ ...u, email: e.target.value }))} required />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label>{t('role_col')}</Label>
-                  <Select
-                    value={editUser.role}
-                    onChange={e => setEditUser(u => ({ ...u, role: e.target.value }))}
-                    disabled={editUser.id === me?.id}
-                  >
-                    <option value="user">{isAr ? 'مستخدم' : 'User'}</option>
-                    <option value="admin">{isAr ? 'مسؤول' : 'Admin'}</option>
-                  </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label>{t('status')}</Label>
-                  <Select
-                    value={editUser.active ? '1' : '0'}
-                    onChange={e => setEditUser(u => ({ ...u, active: e.target.value === '1' }))}
-                    disabled={editUser.id === me?.id}
-                  >
-                    <option value="1">{t('active_status')}</option>
-                    <option value="0">{t('inactive_status')}</option>
-                  </Select>
-                </div>
-              </div>
-              <div className="space-y-1.5">
-                <Label>{t('new_password_optional')}</Label>
-                <Input type="password" value={editUser._password}
-                  onChange={e => setEditUser(u => ({ ...u, _password: e.target.value }))}
-                  placeholder={isAr ? 'اتركه فارغاً لعدم التغيير' : 'Leave blank to keep current'} />
-              </div>
-              <div className="flex gap-3 justify-end pt-1">
-                <Button type="button" variant="outline" onClick={() => setEditUser(null)}>{t('cancel')}</Button>
-                <Button type="submit" disabled={saving}>{saving ? t('saving') : t('save_changes')}</Button>
-              </div>
-            </form>
-          )}
-        </DialogContent>
-      </Dialog>
+      {panels}
     </div>
   );
 }

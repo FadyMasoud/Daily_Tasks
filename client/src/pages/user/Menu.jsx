@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Moon, Sun, Languages, LogOut, Download, Share, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Moon, Sun, Languages, LogOut, Download, Share, ChevronLeft, ChevronRight, Upload, SquarePen, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme, useLanguageToggle, useLogout } from '../../hooks/useAppSettings';
 import { useInstallPrompt } from '../../hooks/useInstallPrompt';
@@ -52,6 +53,8 @@ export default function UserMenu() {
   const handleLogout = useLogout();
   const { canInstall, showIOSHint, install } = useInstallPrompt();
   const [iosHintOpen, setIosHintOpen] = useState(false);
+  const navigate = useNavigate();
+  const isAdmin = user?.role === 'admin';
 
   const isAr = i18n.language === 'ar';
   const Chevron = isAr ? ChevronLeft : ChevronRight;
@@ -65,9 +68,37 @@ export default function UserMenu() {
         </div>
         <div className="min-w-0">
           <p className="text-lg font-bold text-foreground truncate">{user?.username}</p>
-          <p className="text-sm text-muted-foreground">{t('menu_member')}</p>
+          <p className="text-sm text-muted-foreground flex items-center gap-1">
+            {isAdmin && <ShieldCheck size={14} className="text-primary" />}
+            {t(isAdmin ? 'menu_admin' : 'menu_member')}
+          </p>
         </div>
       </div>
+
+      {/* Admin shortcuts */}
+      {isAdmin && (
+        <div>
+          <h2 className="px-1 mb-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+            {t('menu_quick_actions')}
+          </h2>
+          <div className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden divide-y divide-border">
+            <Row
+              icon={<Upload size={18} />}
+              label={t('upload_task')}
+              value={t('menu_upload_desc')}
+              onClick={() => navigate('/admin/upload')}
+              trailing={<Chevron size={18} className="text-muted-foreground shrink-0" />}
+            />
+            <Row
+              icon={<SquarePen size={18} />}
+              label={t('new_reflection')}
+              value={t('menu_new_post_desc')}
+              onClick={() => navigate('/admin/posts/create')}
+              trailing={<Chevron size={18} className="text-muted-foreground shrink-0" />}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Preferences */}
       <div>

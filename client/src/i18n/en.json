@@ -182,5 +182,15 @@
   "password_hint": "At least 6 characters",
   "register_hint": "After you sign up, an admin reviews your account before your first login.",
   "show_password": "Show password",
-  "hide_password": "Hide password"
+  "hide_password": "Hide password",
+  "tab_readings": "Readings",
+  "tab_answers": "Answers",
+  "tab_posts": "Posts",
+  "tab_users": "Users",
+  "edit_task": "Edit reading",
+  "answer_detail": "Answer details",
+  "menu_admin": "Administrator",
+  "menu_quick_actions": "Quick actions",
+  "menu_new_post_desc": "Share a new reflection with users",
+  "menu_upload_desc": "Add a new reading with its questions"
 }

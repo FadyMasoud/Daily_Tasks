@@ -4,6 +4,7 @@ import axios from 'axios';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/ui/toast';
+import { notifyPostsChanged } from '../../hooks/useAppSettings';
 import { Button } from '../../components/ui/button';
 import CommentsThread from '../../components/CommentsThread';
 import { Upload, X, ArrowRight, MessageCircle } from 'lucide-react';
@@ -78,7 +79,8 @@ export default function PostEditor() {
         await axios.post('/api/posts', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
         toast({ title: t('reflection_published') });
       }
-      navigate('/admin/posts');
+      notifyPostsChanged();
+      navigate('/admin/posts', { replace: true });
     } catch (err) {
       toast({ title: t('reflection_save_error'), description: err.response?.data?.detail || err.response?.data?.message, variant: 'destructive' });
     } finally {
@@ -92,7 +94,7 @@ export default function PostEditor() {
     <div className={isEdit ? 'max-w-5xl mx-auto' : 'max-w-xl mx-auto'}>
       <button
         onClick={() => navigate('/admin/posts')}
-        className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-5 transition-colors"
+        className="hidden lg:flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-5 transition-colors"
       >
         <ArrowRight size={14} />
         {t('back_to_reflections')}
@@ -100,7 +102,7 @@ export default function PostEditor() {
 
       <div className={isEdit ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-6 lg:items-start' : ''}>
         <div>
-          <h1 className="text-xl font-bold mb-6">{isEdit ? t('edit_reflection') : t('new_reflection')}</h1>
+          <h1 className="hidden lg:block text-xl font-bold mb-6">{isEdit ? t('edit_reflection') : t('new_reflection')}</h1>
 
           <form onSubmit={handleSubmit} className="space-y-5">
         <div className="space-y-2">
@@ -109,7 +111,7 @@ export default function PostEditor() {
           </label>
 
           {imagePreview ? (
-            <div className="relative rounded-md overflow-hidden border border-border aspect-video bg-muted">
+            <div className="relative rounded-md max-lg:rounded-2xl overflow-hidden border border-border aspect-video bg-muted">
               <img src={imagePreview} alt="preview" className="w-full h-full object-cover" />
               <button
                 type="button"
@@ -125,7 +127,7 @@ export default function PostEditor() {
               onDragOver={e => { e.preventDefault(); setDragging(true); }}
               onDragLeave={() => setDragging(false)}
               onClick={() => fileRef.current?.click()}
-              className={`border-2 border-dashed rounded-md p-10 text-center cursor-pointer transition-colors ${
+              className={`border-2 border-dashed rounded-md max-lg:rounded-2xl p-10 text-center cursor-pointer transition-colors ${
                 dragging ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/50 hover:bg-muted/30'
               }`}
             >
@@ -153,16 +155,16 @@ export default function PostEditor() {
             placeholder={t('content_placeholder')}
             rows={6}
             required
-            className="w-full border border-input bg-background text-foreground placeholder:text-muted-foreground rounded-md px-4 py-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/20 transition-all resize-none leading-relaxed"
+            className="w-full border border-input bg-background text-foreground placeholder:text-muted-foreground rounded-md max-lg:rounded-2xl px-4 py-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/20 transition-all resize-none leading-relaxed"
           />
           <p className="text-xs text-muted-foreground text-end">{t('chars_count', { n: description.length })}</p>
         </div>
 
-            <div className="flex gap-3 pt-1">
-              <Button type="button" variant="outline" onClick={() => navigate('/admin/posts')}>
+            <div className="flex gap-3 justify-end max-lg:sticky max-lg:bottom-0 max-lg:z-20 max-lg:-mx-4 max-lg:px-4 max-lg:py-3 max-lg:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-lg:bg-background/95 max-lg:backdrop-blur max-lg:border-t max-lg:border-border pt-1">
+              <Button type="button" variant="outline" className="max-lg:flex-1 max-lg:h-12 max-lg:rounded-xl max-lg:text-base" onClick={() => navigate('/admin/posts', { replace: true })}>
                 {t('cancel')}
               </Button>
-              <Button type="submit" disabled={loading}>
+              <Button type="submit" disabled={loading} className="max-lg:flex-1 max-lg:h-12 max-lg:rounded-xl max-lg:text-base max-lg:flex-[2]">
                 {loading ? t('saving') : isEdit ? t('save_changes') : t('publish')}
               </Button>
             </div>

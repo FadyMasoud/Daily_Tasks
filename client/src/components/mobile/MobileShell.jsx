@@ -3,22 +3,26 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import MobileTopBar from './MobileTopBar';
 import BottomTabBar from './BottomTabBar';
-import { USER_TABS, USER_DETAIL_SCREENS } from './userTabs';
 
 /**
- * Phone/tablet shell for the user side, built like a native app:
+ * Phone/tablet shell (user side and admin side), built like a native app:
  *  - top app bar (hides while scrolling down, returns on scroll up)
  *  - fixed bottom tab bar
  *  - tabs stay mounted once visited, so switching tabs keeps data and scroll position
- *  - detail screens (task answers) open on top with a back arrow and no tab bar
+ *  - detail screens open on top with a back arrow and no tab bar
+ *
+ * `tabs` / `details` come from userTabs.jsx or adminTabs.jsx; `home` is the fallback
+ * screen and `menuPath` the screen the header avatar opens.
  */
-export default function MobileShell() {
+export default function MobileShell({ tabs, details, home, menuPath }) {
   const { t } = useTranslation();
-  const { pathname, key: locationKey } = useLocation();
+  const { pathname, search, key: locationKey } = useLocation();
   const navigate = useNavigate();
 
-  const activeTab = USER_TABS.find(tab => tab.path === pathname);
-  const detail    = activeTab ? null : USER_DETAIL_SCREENS.find(s => s.pattern.test(pathname));
+  const activeTab = tabs.find(tab => tab.path === pathname);
+  const detail    = activeTab ? null : details.find(s => s.pattern.test(pathname));
+  // A detail title may depend on the query string (e.g. ?edit=… → "Edit").
+  const detailTitle = typeof detail?.title === 'function' ? detail.title(new URLSearchParams(search)) : detail?.title;
 
   // ── Keep visited tabs alive ───────────────────────────────
   const [visited, setVisited] = useState(() => new Set(activeTab ? [activeTab.path] : []));
@@ -77,7 +81,7 @@ export default function MobileShell() {
   const goBack = () => {
     // Opened from inside the app → real back; opened by direct link → its parent tab.
     if (locationKey !== 'default') navigate(-1);
-    else navigate(detail?.back || '/user/feed', { replace: true });
+    else navigate(detail?.back || home, { replace: true });
   };
 
   return (
@@ -86,9 +90,10 @@ export default function MobileShell() {
         <MobileTopBar
           title={t(activeTab.brand ? 'app_title' : activeTab.title)}
           hidden={barHidden}
+          menuPath={menuPath}
         />
       ) : (
-        <MobileTopBar title={t(detail?.title || 'app_title')} onBack={goBack} />
+        <MobileTopBar title={t(detailTitle || 'app_title')} onBack={goBack} menuPath={menuPath} />
       )}
 
       <main
@@ -97,7 +102,7 @@ export default function MobileShell() {
         }`}
       >
         {/* Tabs: mounted once visited, shown only when active */}
-        {USER_TABS.filter(tab => visited.has(tab.path) || tab === activeTab).map(({ path, Page }) => (
+        {tabs.filter(tab => visited.has(tab.path) || tab === activeTab).map(({ path, Page }) => (
           <section
             key={path}
             hidden={path !== pathname}
@@ -115,7 +120,7 @@ export default function MobileShell() {
         )}
       </main>
 
-      {activeTab && <BottomTabBar activePath={pathname} />}
+      {activeTab && <BottomTabBar tabs={tabs} activePath={pathname} />}
     </div>
   );
 }

@@ -1,10 +1,9 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { USER_TABS } from './userTabs';
 
 // Floating app tab bar. The active tab gets a soft pill behind its icon;
 // tapping the tab you're already on scrolls it back to the top.
-export default function BottomTabBar({ activePath }) {
+export default function BottomTabBar({ tabs, activePath }) {
   const { t } = useTranslation();
 
   return (
@@ -13,7 +12,7 @@ export default function BottomTabBar({ activePath }) {
       className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[calc(0.6rem+env(safe-area-inset-bottom))] pointer-events-none"
     >
       <ul className="pointer-events-auto mx-auto max-w-lg flex h-[4.25rem] items-stretch rounded-[1.6rem] bg-card/95 backdrop-blur-md border border-border shadow-[0_8px_28px_-6px_rgba(60,30,20,0.28)] px-1.5">
-        {USER_TABS.map(({ path, icon: Icon, label }) => {
+        {tabs.map(({ path, icon: Icon, label }) => {
           const active = path === activePath;
           return (
             <li key={path} className="flex-1 min-w-0">

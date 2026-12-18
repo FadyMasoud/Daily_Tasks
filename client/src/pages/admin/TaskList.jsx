@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
@@ -7,7 +7,13 @@ import { Badge } from '../../components/ui/badge';
 import { Input } from '../../components/ui/input';
 import { useToast } from '../../components/ui/toast';
 import { useConfirm } from '../../components/ui/confirm-dialog';
-import { Pencil, Trash2, Plus, Check, X, Search } from 'lucide-react';
+import { Pencil, Trash2, Plus, Check, X, Search, BookOpen, CalendarClock, Globe, Zap, Link2, HelpCircle, ListChecks } from 'lucide-react';
+import useMediaQuery from '../../hooks/useMediaQuery';
+import { useOnTasksChanged } from '../../hooks/useAppSettings';
+import BottomSheet from '../../components/mobile/BottomSheet';
+import {
+  SearchBar, Segmented, SheetField, SheetButtons, Fab, TogglePill, CardSkeleton, EmptyState,
+} from '../../components/mobile/AdminParts';
 
 const EMPTY_FILTERS = {
   name: '', scheduled: '', auto: 'all', published: 'all', requires: 'all', questions: '',
@@ -25,8 +31,9 @@ export default function AdminTaskList() {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
 
   const isAr = i18n.language === 'ar';
+  const isLarge = useMediaQuery('(min-width: 1024px)');
 
-  const fetchTasks = async () => {
+  const fetchTasks = useCallback(async () => {
     try {
       const { data } = await axios.get('/api/tasks');
       setTasks(data);
@@ -35,9 +42,11 @@ export default function AdminTaskList() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { fetchTasks(); }, []);
+  useEffect(() => { fetchTasks(); }, [fetchTasks]);
+  // Kept alive in the phone app: refresh after a reading is uploaded or edited.
+  useOnTasksChanged(fetchTasks);
 
   const toggle = async (id, field, currentVal) => {
     try {
@@ -115,6 +124,15 @@ export default function AdminTaskList() {
       <option value="no">{isAr ? 'لا' : 'No'}</option>
     </select>
   );
+
+  if (!isLarge) {
+    return (
+      <TaskListApp
+        {...{ t, isAr, tasks, filtered, loading, search, setSearch, filters, setFilter, clearAll, hasActiveFilters,
+              toggle, deleteTask, saveSchedule, editingId, setEditingId, editSchedule, setEditSchedule }}
+      />
+    );
+  }
 
   if (loading) return <div className="p-8 text-center">{t('loading')}</div>;
 
@@ -275,6 +293,193 @@ export default function AdminTaskList() {
           {filtered.length} / {tasks.length} {isAr ? 'نتيجة' : 'results'}
         </p>
       )}
+    </div>
+  );
+}
+
+// ── Phone / tablet ──────────────────────────────────────────────
+function TaskListApp({
+  t, isAr, tasks, filtered, loading, search, setSearch, filters, setFilter, clearAll, hasActiveFilters,
+  toggle, deleteTask, saveSchedule, editingId, setEditingId, editSchedule, setEditSchedule,
+}) {
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const published = tasks.filter(x => x.is_published).length;
+  const sheetCount = ['auto', 'requires'].filter(k => filters[k] !== 'all').length;
+  const yesNo = [
+    { key: 'all', label: isAr ? 'الكل' : 'All' },
+    { key: 'yes', label: isAr ? 'نعم' : 'Yes' },
+    { key: 'no',  label: isAr ? 'لا' : 'No' },
+  ];
+  const editing = tasks.find(x => x.id === editingId);
+  const fmt = d => new Date(d).toLocaleString(isAr ? 'ar-EG' : 'en-US', {
+    day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit',
+  });
+
+  return (
+    <div className="space-y-4">
+      {/* Summary */}
+      <div className="grid grid-cols-3 gap-2.5">
+        {[
+          { label: isAr ? 'الكل' : 'Total',        value: tasks.length,             cls: 'text-foreground' },
+          { label: t('published'),                  value: published,                cls: 'text-[hsl(var(--success))]' },
+          { label: t('unpublished'),                value: tasks.length - published, cls: 'text-[hsl(var(--warning))]' },
+        ].map(c => (
+          <div key={c.label} className="bg-card border border-border rounded-2xl px-3 py-3 text-center shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
+            <p className={`text-2xl font-bold leading-none ${c.cls}`}>{loading ? '–' : c.value}</p>
+            <p className="text-[11px] text-muted-foreground mt-1.5 truncate">{c.label}</p>
+          </div>
+        ))}
+      </div>
+
+      <SearchBar
+        value={search}
+        onChange={setSearch}
+        placeholder={isAr ? 'ابحث في القراءات...' : 'Search readings...'}
+        clearLabel={isAr ? 'مسح البحث' : 'Clear search'}
+        onFilter={() => setSheetOpen(true)}
+        filterCount={sheetCount}
+        filterLabel={t('filter')}
+      />
+
+      <Segmented
+        label={t('published')}
+        value={filters.published}
+        onChange={v => setFilter('published', v)}
+        options={[
+          { key: 'all', label: isAr ? 'الكل' : 'All' },
+          { key: 'yes', label: t('published') },
+          { key: 'no',  label: t('unpublished') },
+        ]}
+      />
+
+      {hasActiveFilters && (
+        <div className="flex items-center justify-between px-1">
+          <p className="text-xs text-muted-foreground">
+            {filtered.length} / {tasks.length} {isAr ? 'نتيجة' : 'results'}
+          </p>
+          <button type="button" onClick={clearAll} className="text-xs font-bold text-primary flex items-center gap-1 active:scale-95">
+            <X size={13} />{isAr ? 'مسح الفلاتر' : 'Clear filters'}
+          </button>
+        </div>
+      )}
+
+      <div className="space-y-3">
+        {loading ? (
+          Array.from({ length: 4 }, (_, i) => <CardSkeleton key={i} />)
+        ) : filtered.length === 0 ? (
+          <EmptyState icon={ListChecks} text={hasActiveFilters ? (isAr ? 'لا توجد نتائج مطابقة' : 'No matching results') : t('no_tasks')} />
+        ) : filtered.map(task => {
+          const title = isAr && task.title_ar ? task.title_ar : task.title;
+          const sub   = isAr ? (task.title_ar ? task.title : '') : task.title_ar;
+          return (
+            <article key={task.id} className="bg-card border border-border rounded-2xl p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.05)] motion-safe:animate-tab-in">
+              <div className="flex items-start gap-3">
+                <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                  task.is_published ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'
+                }`}>
+                  <BookOpen size={18} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-bold text-[0.95rem] leading-snug text-foreground line-clamp-2">{title}</h3>
+                  {sub && <p className="text-xs text-muted-foreground truncate mt-0.5" dir="auto">{sub}</p>}
+                </div>
+                <div className="flex items-center gap-1 -me-1 shrink-0">
+                  <Link
+                    to={`/admin/upload?edit=${task.id}`}
+                    aria-label={t('edit')}
+                    className="w-9 h-9 rounded-full flex items-center justify-center text-muted-foreground active:bg-accent active:scale-90 transition-transform"
+                  >
+                    <Pencil size={16} />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => deleteTask(task.id)}
+                    aria-label={t('delete')}
+                    className="w-9 h-9 rounded-full flex items-center justify-center text-muted-foreground active:bg-destructive/10 active:text-destructive active:scale-90 transition-transform"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Schedule (tap to change) */}
+              <button
+                type="button"
+                onClick={() => { setEditingId(task.id); setEditSchedule(task.scheduled_at ? task.scheduled_at.slice(0, 16) : ''); }}
+                className="mt-3 w-full h-10 px-3 rounded-xl bg-muted/60 flex items-center gap-2 text-sm text-foreground active:scale-[0.98] transition-transform"
+              >
+                <CalendarClock size={16} className="text-primary shrink-0" />
+                <span className="truncate">{task.scheduled_at ? fmt(task.scheduled_at) : (isAr ? 'بدون موعد' : 'Not scheduled')}</span>
+                <Pencil size={13} className="ms-auto text-muted-foreground shrink-0" />
+              </button>
+
+              {/* Quick toggles */}
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <TogglePill
+                  on={!!task.is_published}
+                  onClick={() => toggle(task.id, 'is_published', task.is_published)}
+                  onLabel={t('published')} offLabel={t('unpublished')} icon={Globe}
+                />
+                <TogglePill
+                  on={!!task.auto_schedule}
+                  onClick={() => toggle(task.id, 'auto_schedule', task.auto_schedule)}
+                  onLabel={isAr ? 'نشر تلقائي' : 'Auto publish'} icon={Zap} tone="primary"
+                />
+                <TogglePill
+                  on={!!task.requires_previous}
+                  onClick={() => toggle(task.id, 'requires_previous', task.requires_previous)}
+                  onLabel={isAr ? 'تتطلب السابقة' : 'Needs previous'} icon={Link2} tone="primary"
+                />
+                <span className="h-8 px-3 rounded-full text-xs font-bold bg-muted text-muted-foreground inline-flex items-center gap-1.5">
+                  <HelpCircle size={13} />{task.question_count || 0} {isAr ? 'سؤال' : 'Q'}
+                </span>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+
+      <Fab to="/admin/upload" icon={Plus} label={t('upload_task')} />
+
+      {/* Filters */}
+      <BottomSheet open={sheetOpen} onClose={() => setSheetOpen(false)} title={t('filter')}>
+        <div className="p-4 space-y-4">
+          <SheetField label={isAr ? 'نشر تلقائي' : 'Auto publish'}>
+            <Segmented options={yesNo} value={filters.auto} onChange={v => setFilter('auto', v)} />
+          </SheetField>
+          <SheetField label={isAr ? 'تتطلب إكمال السابقة' : 'Requires previous'}>
+            <Segmented options={yesNo} value={filters.requires} onChange={v => setFilter('requires', v)} />
+          </SheetField>
+          <SheetButtons
+            onClear={() => { setFilter('auto', 'all'); setFilter('requires', 'all'); }}
+            onDone={() => setSheetOpen(false)}
+            clearLabel={isAr ? 'مسح' : 'Clear'}
+            doneLabel={isAr ? 'تم' : 'Done'}
+          />
+        </div>
+      </BottomSheet>
+
+      {/* Change schedule */}
+      <BottomSheet open={!!editing} onClose={() => setEditingId(null)} title={isAr ? 'موعد النشر' : 'Publish time'}>
+        <form className="p-4 space-y-4" onSubmit={e => { e.preventDefault(); saveSchedule(editingId); }}>
+          {editing && (
+            <p className="text-sm font-semibold text-foreground line-clamp-2">
+              {isAr && editing.title_ar ? editing.title_ar : editing.title}
+            </p>
+          )}
+          <Input
+            type="datetime-local"
+            value={editSchedule}
+            onChange={e => setEditSchedule(e.target.value)}
+            className="h-12 rounded-xl"
+          />
+          <SheetButtons
+            onClear={() => setEditSchedule('')}
+            clearLabel={isAr ? 'بدون موعد' : 'No date'}
+            doneLabel={t('save_changes')}
+          />
+        </form>
+      </BottomSheet>
     </div>
   );
 }

@@ -41,7 +41,7 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={{ toast }}>
       {children}
-      <div className="fixed top-4 right-4 z-50 flex flex-col gap-2 w-full max-w-sm">
+      <div className="fixed top-[calc(0.75rem+env(safe-area-inset-top))] inset-x-3 sm:inset-x-auto sm:right-4 sm:top-4 z-[110] flex flex-col gap-2 sm:w-full sm:max-w-sm">
         {toasts.map(t => {
           const style = VARIANTS[t.variant] || VARIANTS.default;
           return (

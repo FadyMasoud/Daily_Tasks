@@ -182,5 +182,15 @@
   "password_hint": "6 أحرف على الأقل",
   "register_hint": "بعد التسجيل يراجع المسؤول حسابك قبل أول تسجيل دخول.",
   "show_password": "إظهار كلمة المرور",
-  "hide_password": "إخفاء كلمة المرور"
+  "hide_password": "إخفاء كلمة المرور",
+  "tab_readings": "القراءات",
+  "tab_answers": "الإجابات",
+  "tab_posts": "التأملات",
+  "tab_users": "المستخدمون",
+  "edit_task": "تعديل القراءة",
+  "answer_detail": "تفاصيل الإجابة",
+  "menu_admin": "مسؤول",
+  "menu_quick_actions": "إجراءات سريعة",
+  "menu_new_post_desc": "انشر تأملاً جديداً للمستخدمين",
+  "menu_upload_desc": "أضف قراءة جديدة بأسئلتها"
 }

@@ -7,6 +7,7 @@ import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { useToast } from '../../components/ui/toast';
+import { notifyTasksChanged } from '../../hooks/useAppSettings';
 import {
   Upload, FileSpreadsheet, Download, Pencil, Plus,
   Trash2, ChevronUp, ChevronDown,
@@ -224,7 +225,8 @@ export default function UploadTask() {
         title: t('success'),
         description: isEdit ? 'تم حفظ التعديلات بنجاح!' : 'تم إنشاء القراءة بنجاح!',
       });
-      navigate('/admin/tasks');
+      notifyTasksChanged();
+      navigate('/admin/tasks', { replace: true });
     } catch (err) {
       toast({ title: t('error'), description: err.response?.data?.message || 'Failed', variant: 'destructive' });
     } finally {
@@ -238,7 +240,8 @@ export default function UploadTask() {
 
   return (
     <div className="max-w-2xl mx-auto">
-      <div className="flex items-center gap-2 mb-6">
+      {/* Title (the phone app shows it in the header) */}
+      <div className="hidden lg:flex items-center gap-2 mb-6">
         {isEdit ? <Pencil size={20} className="text-primary" /> : <Plus size={20} className="text-primary" />}
         <h1 className="text-2xl font-bold">
           {isEdit ? 'تعديل القراءة' : t('upload_task')}
@@ -604,9 +607,9 @@ export default function UploadTask() {
         </Card>
 
         {/* ── Actions ── */}
-        <div className="flex gap-3 justify-end">
-          <Button type="button" variant="outline" onClick={() => navigate('/admin/tasks')}>{t('cancel')}</Button>
-          <Button type="submit" disabled={loading}>
+        <div className="flex gap-3 justify-end max-lg:sticky max-lg:bottom-0 max-lg:z-20 max-lg:-mx-4 max-lg:px-4 max-lg:py-3 max-lg:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-lg:bg-background/95 max-lg:backdrop-blur max-lg:border-t max-lg:border-border">
+          <Button type="button" variant="outline" className="max-lg:flex-1 max-lg:h-12 max-lg:rounded-xl max-lg:text-base" onClick={() => navigate('/admin/tasks', { replace: true })}>{t('cancel')}</Button>
+          <Button type="submit" disabled={loading} className="max-lg:flex-1 max-lg:h-12 max-lg:rounded-xl max-lg:text-base max-lg:flex-[2]">
             {loading ? t('loading') : isEdit ? 'حفظ التعديلات' : t('create_task')}
           </Button>
         </div>
