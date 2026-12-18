@@ -51,8 +51,18 @@ export default function AdminTaskList() {
 
   const toggle = async (id, field, currentVal) => {
     try {
+      const before = tasks.find(x => x.id === id);
       const { data } = await axios.patch(`/api/tasks/${id}`, { [field]: currentVal ? 0 : 1 });
       setTasks(prev => prev.map(t => t.id === id ? { ...t, ...data } : t));
+      // The server keeps "published" and the date in step — say so when it moved the date.
+      if (field === 'is_published' && before && before.scheduled_at !== data.scheduled_at) {
+        toast({
+          title: data.is_published ? (isAr ? 'تم النشر الآن' : 'Published now') : (isAr ? 'تم إلغاء النشر' : 'Unpublished'),
+          description: data.is_published
+            ? (isAr ? 'تم تحديث موعد النشر إلى الآن.' : 'The publish time was updated to now.')
+            : (isAr ? 'تمت إزالة الموعد السابق، اختر موعداً جديداً للنشر.' : 'The past time was cleared — pick a new publish time.'),
+        });
+      }
     } catch {
       toast({ title: t('error'), variant: 'destructive' });
     }
@@ -60,8 +70,15 @@ export default function AdminTaskList() {
 
   const saveSchedule = async (id) => {
     try {
+      const before = tasks.find(x => x.id === id);
       const { data } = await axios.patch(`/api/tasks/${id}`, { scheduled_at: fromLocalInput(editSchedule) });
       setTasks(prev => prev.map(t => t.id === id ? { ...t, ...data } : t));
+      if (before && !!before.is_published !== !!data.is_published && !data.is_published) {
+        toast({
+          title: isAr ? 'تم إلغاء النشر مؤقتاً' : 'Unpublished for now',
+          description: isAr ? 'سيتم نشر القراءة تلقائياً في الموعد الجديد.' : 'It will be published automatically at the new time.',
+        });
+      }
       setEditingId(null);
     } catch {
       toast({ title: t('error'), variant: 'destructive' });

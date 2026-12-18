@@ -304,13 +304,38 @@ router.patch('/:id', auth, adminOnly, async (req, res) => {
     if (description !== undefined) { fields.push('description = ?'); values.push(description); }
     if (description_ar !== undefined) { fields.push('description_ar = ?'); values.push(description_ar); }
     if (requires_previous !== undefined) { fields.push('requires_previous = ?'); values.push(requires_previous ? 1 : 0); }
-    if (scheduled_at !== undefined) {
-      const schedule = parseSchedule(scheduled_at);
-      if (schedule === undefined) return res.status(400).json({ message: 'Invalid scheduled_at' });
-      fields.push('scheduled_at = ?'); values.push(schedule);
-    }
     if (auto_schedule !== undefined) { fields.push('auto_schedule = ?'); values.push(auto_schedule ? 1 : 0); }
-    if (is_published !== undefined) { fields.push('is_published = ?'); values.push(is_published ? 1 : 0); }
+
+    // ── Keep "published" and the publish time consistent ──
+    // A published reading's time is never in the future, and an unpublished one is
+    // never left with a time that has already passed (the cron job would publish it again).
+    if (scheduled_at !== undefined || is_published !== undefined) {
+      const [[current]] = await pool.execute('SELECT scheduled_at, is_published, auto_schedule FROM tasks WHERE id = ?', [req.params.id]);
+      if (!current) return res.status(404).json({ message: 'Task not found' });
+
+      let schedule = current.scheduled_at;
+      if (scheduled_at !== undefined) {
+        schedule = parseSchedule(scheduled_at);
+        if (schedule === undefined) return res.status(400).json({ message: 'Invalid scheduled_at' });
+      }
+      let published = is_published !== undefined ? (is_published ? 1 : 0) : current.is_published;
+      // Whole seconds: MySQL DATETIME rounds fractions, which could push "now" a moment into the future.
+      const now  = new Date(Math.floor(Date.now() / 1000) * 1000);
+      const auto = auto_schedule !== undefined ? !!auto_schedule : !!current.auto_schedule;
+      // When it goes live: auto-scheduled readings at the start of their day (as the cron job does), others at the exact time.
+      const goesLive = d => (auto ? new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())) : d);
+
+      if (is_published !== undefined && published && (!schedule || goesLive(schedule) > now)) {
+        schedule = now;            // "Publish now" → it was published now
+      } else if (is_published !== undefined && !published && schedule && goesLive(schedule) <= now) {
+        schedule = null;           // unpublished with a past time → no time until the admin picks one
+      } else if (scheduled_at !== undefined && published && schedule && goesLive(schedule) > now) {
+        published = 0;             // moved to a later time → wait and publish then
+      }
+
+      fields.push('scheduled_at = ?'); values.push(schedule);
+      fields.push('is_published = ?'); values.push(published);
+    }
 
     if (!fields.length) return res.status(400).json({ message: 'No fields to update' });
 
