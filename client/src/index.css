@@ -67,3 +67,49 @@
 @media (max-width: 380px) {
   html { font-size: 106.25%; } /* 17px */
 }
+
+/* ── Mobile app feel ─────────────────────────────────────────── */
+@layer base {
+  /* No grey flash on tap (buttons give their own pressed feedback). */
+  html { -webkit-tap-highlight-color: transparent; }
+  /* Detail screens slide in from the reading side. */
+  [dir="rtl"] { --push-from: -28px; }
+}
+
+/* iOS zooms into any field under 16px on focus; keep fields at 16px on phones/tablets. */
+@media (max-width: 1023.98px) {
+  input, textarea, select { font-size: 16px !important; }
+}
+
+/* Login / Register header. Light: brand burgundy. Dark: a deep warm tone with a soft
+   amber glow, so it sits with the dark sheet and the amber accent instead of clashing. */
+.auth-hero {
+  background-color: #7B2D3E;
+  background-image: radial-gradient(circle at 80% 0%, #9a3b50 0%, #7B2D3E 50%, #5c1f2d 100%);
+}
+.dark .auth-hero {
+  background-color: #2a211b;
+  background-image:
+    radial-gradient(circle at 85% -10%, hsl(32 40% 62% / 0.22) 0%, transparent 55%),
+    linear-gradient(180deg, #33281f 0%, #241d18 100%);
+}
+
+/* Browser autofill paints saved fields light blue with black text, which clashes with
+   the theme (very visible in dark mode). Chrome won't let pages change that background,
+   so cover it with a large inset shadow in the colour of the surface behind the field.
+   A field sitting on a card sets --autofill-bg to the card colour. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px hsl(var(--autofill-bg, var(--background))) inset !important;
+  box-shadow: 0 0 0 1000px hsl(var(--autofill-bg, var(--background))) inset !important;
+  -webkit-text-fill-color: hsl(var(--foreground)) !important;
+  caret-color: hsl(var(--foreground));
+  transition: background-color 100000s ease-in-out 0s;
+}
+
+/* Smooth scrolling for in-page jumps (e.g. tapping the active tab), unless reduced motion is on. */
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}

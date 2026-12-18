@@ -6,7 +6,7 @@ export default function ProtectedRoute({ children, adminOnly = false }) {
 
   if (loading) return <div className="flex items-center justify-center h-screen">Loading...</div>;
   if (!user) return <Navigate to="/login" replace />;
-  if (adminOnly && user.role !== 'admin') return <Navigate to="/user/tasks" replace />;
+  if (adminOnly && user.role !== 'admin') return <Navigate to="/user/feed" replace />;
 
   return children;
 }

@@ -53,18 +53,31 @@ async function enrichPosts(posts, userId) {
   }));
 }
 
-// ── GET /api/posts  — all posts (newest first) ────────────────
+// ── GET /api/posts  — posts, newest first ─────────────────────
+//   no params          → every post as an array (back-compat: admin pages)
+//   ?page=N&limit=M    → { posts, total, page, limit } — one page of M posts
 router.get('/', auth, async (req, res) => {
   try {
+    const paged = req.query.page !== undefined;
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 50);
+    const page  = Math.max(parseInt(req.query.page, 10) || 1, 1);
+    // limit/offset are validated integers, so inlining them is safe
+    // (mysql2's execute() rejects placeholders in LIMIT on some MySQL versions).
+    const pageSql = paged ? `LIMIT ${limit} OFFSET ${(page - 1) * limit}` : '';
+
     const [rows] = await pool.execute(
       `SELECT p.id, p.image_path, p.description, p.created_at, p.updated_at,
               u.username AS author_name
        FROM posts p
        JOIN users u ON u.id = p.admin_id
-       ORDER BY p.created_at DESC`
+       ORDER BY p.created_at DESC, p.id DESC
+       ${pageSql}`
     );
     const enriched = await enrichPosts(rows, req.user.id);
-    res.json(enriched);
+    if (!paged) return res.json(enriched);
+
+    const [[{ total }]] = await pool.execute('SELECT COUNT(*) AS total FROM posts');
+    res.json({ posts: enriched, total: Number(total), page, limit });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: 'Server error' });

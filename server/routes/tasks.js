@@ -30,6 +30,68 @@ async function attachLockStatus(tasks, userId) {
   });
 }
 
+// Filter, sort (newest first) and slice one page of tasks.
+// Lock status depends on the whole ordered list, so it is computed before this runs.
+//   ?page&limit  ?q=keyword  ?status=completed|incomplete  ?from=YYYY-MM-DD  ?to=YYYY-MM-DD
+// Dates are compared in UTC, the same way the calendar groups tasks by day.
+function paginateTasks(tasks, query) {
+  const limit = Math.min(Math.max(parseInt(query.limit, 10) || 6, 1), 50);
+  const page  = Math.max(parseInt(query.page, 10) || 1, 1);
+  const q     = String(query.q || '').trim().toLowerCase();
+  const isDay = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+  const from  = isDay(query.from) ? new Date(`${query.from}T00:00:00Z`) : null;
+  const to    = isDay(query.to)   ? new Date(`${query.to}T23:59:59.999Z`) : null;
+  const when  = t => new Date(t.scheduled_at || t.created_at);
+
+  let list = [...tasks].sort((a, b) => when(b) - when(a));
+  if (q) list = list.filter(t =>
+    [t.title, t.title_ar, t.description, t.description_ar]
+      .some(v => v && v.toLowerCase().includes(q))
+  );
+  if (query.status === 'completed')  list = list.filter(t => t.submitted);
+  if (query.status === 'incomplete') list = list.filter(t => !t.submitted);
+  if (from) list = list.filter(t => t.scheduled_at && new Date(t.scheduled_at) >= from);
+  if (to)   list = list.filter(t => t.scheduled_at && new Date(t.scheduled_at) <= to);
+
+  return {
+    tasks: list.slice((page - 1) * limit, page * limit),
+    total: list.length,
+    page,
+    limit,
+    stats: {
+      total: tasks.length,
+      completed: tasks.filter(t => t.submitted).length,
+      next: nextReading(tasks, when),
+      week: lastSevenDays(tasks, when),
+    },
+  };
+}
+
+// The newest reading the user can start now (not answered, not locked).
+function nextReading(tasks, when) {
+  const open = tasks.filter(t => !t.submitted && !t.locked).sort((a, b) => when(b) - when(a))[0];
+  if (!open) return null;
+  const { id, title, title_ar, description, description_ar, scheduled_at, question_count } = open;
+  return { id, title, title_ar, description, description_ar, scheduled_at, question_count };
+}
+
+// Readings per day for the last 7 days (UTC days, like the calendar), oldest first.
+function lastSevenDays(tasks, when) {
+  const dayKey = d => d.toISOString().slice(0, 10);
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setUTCDate(d.getUTCDate() - i);
+    days.push({ date: dayKey(d), total: 0, done: 0 });
+  }
+  const byDate = Object.fromEntries(days.map(d => [d.date, d]));
+  tasks.forEach(t => {
+    const day = byDate[dayKey(when(t))];
+    if (day) { day.total++; if (t.submitted) day.done++; }
+  });
+  return days;
+}
+
 // GET /api/tasks — published tasks with user submission status
 router.get('/', auth, async (req, res) => {
   try {
@@ -53,7 +115,8 @@ router.get('/', auth, async (req, res) => {
     }));
 
     const withLock = await attachLockStatus(withStatus, userId);
-    res.json(withLock);
+    if (req.query.page === undefined) return res.json(withLock); // back-compat: calendar, admin
+    res.json(paginateTasks(withLock, req.query));
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: 'Server error' });

@@ -2,6 +2,8 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
+import UserShell from './components/UserShell';
+import SplashScreen from './components/splash/SplashScreen';
 
 import Login           from './pages/Login';
 import Register        from './pages/Register';
@@ -17,12 +19,13 @@ import TaskDetail      from './pages/user/TaskDetail';
 import UserHistory     from './pages/user/History';
 import UserCalendar    from './pages/user/Calendar';
 import UserFeed        from './pages/user/UserFeed';
+import UserMenu        from './pages/user/Menu';
 
 function RootRedirect() {
   const { user, loading } = useAuth();
   if (loading) return null;
   if (!user) return <Navigate to="/login" replace />;
-  return <Navigate to={user.role === 'admin' ? '/admin/tasks' : '/user/tasks'} replace />;
+  return <Navigate to={user.role === 'admin' ? '/admin/tasks' : '/user/feed'} replace />;
 }
 
 function Protected({ adminOnly: onlyAdmin, children }) {
@@ -35,6 +38,8 @@ function Protected({ adminOnly: onlyAdmin, children }) {
 
 export default function App() {
   return (
+    <>
+    <SplashScreen />
     <Routes>
       <Route path="/" element={<RootRedirect />} />
       <Route path="/login"    element={<Login />} />
@@ -50,14 +55,18 @@ export default function App() {
       <Route path="/admin/posts/create" element={<Protected adminOnly><PostEditor /></Protected>} />
       <Route path="/admin/posts/:id/edit" element={<Protected adminOnly><PostEditor /></Protected>} />
 
-      {/* User */}
-      <Route path="/user/tasks"    element={<Protected><UserTasksList /></Protected>} />
-      <Route path="/user/tasks/:id" element={<Protected><TaskDetail /></Protected>} />
-      <Route path="/user/history"  element={<Protected><UserHistory /></Protected>} />
-      <Route path="/user/calendar" element={<Protected><UserCalendar /></Protected>} />
-      <Route path="/user/feed"     element={<Protected><UserFeed /></Protected>} />
+      {/* User — app-style shell on phones/tablets, classic layout on large screens */}
+      <Route element={<ProtectedRoute><UserShell /></ProtectedRoute>}>
+        <Route path="/user/feed"      element={<UserFeed />} />
+        <Route path="/user/tasks"     element={<UserTasksList />} />
+        <Route path="/user/tasks/:id" element={<TaskDetail />} />
+        <Route path="/user/calendar"  element={<UserCalendar />} />
+        <Route path="/user/history"   element={<UserHistory />} />
+        <Route path="/user/menu"      element={<UserMenu />} />
+      </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </>
   );
 }

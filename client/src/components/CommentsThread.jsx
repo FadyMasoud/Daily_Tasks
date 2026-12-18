@@ -15,10 +15,14 @@ function timeAgo(dateStr, t) {
   return t('time_days_ago', { n: Math.floor(diff / 86400) });
 }
 
-function Avatar({ name }) {
+function Avatar({ name, small }) {
   const letter = name ? name[0].toUpperCase() : '?';
   return (
-    <div className="w-9 h-9 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold text-sm shrink-0">
+    <div className={`rounded-full flex items-center justify-center shrink-0 ${
+      small
+        ? 'w-8 h-8 text-xs bg-primary/10 text-primary border border-primary/25 font-semibold'
+        : 'w-9 h-9 text-sm bg-primary text-primary-foreground font-bold'
+    }`}>
       {letter}
     </div>
   );
@@ -61,6 +65,7 @@ function CommentText({ text }) {
  *   onCountChange  – optional (total) => void, fired whenever the total changes
  *   className      – wrapper classes
  *   scroll         – when true, the comment list scrolls inside a fixed max height
+ *   app            – Facebook-style bubbles and a pill composer (mobile app shell)
  */
 export default function CommentsThread({
   postId,
@@ -70,6 +75,7 @@ export default function CommentsThread({
   onCountChange,
   className = '',
   scroll = false,
+  app = false,
 }) {
   const { t } = useTranslation();
   const { toast } = useToast();
@@ -81,6 +87,12 @@ export default function CommentsThread({
   const [commentText, setCommentText] = useState('');
   const [submitting, setSubmitting]   = useState(false);
   const inputRef = useRef(null);
+  const listRef  = useRef(null);
+  // Scrolling list: keep the newest comment in view (after the first load and after posting).
+  const scrollToEnd = (smooth) => requestAnimationFrame(() => {
+    const el = listRef.current;
+    if (scroll && el) el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'instant' });
+  });
 
   const bumpTotal = (next) => {
     setTotal(next);
@@ -96,6 +108,7 @@ export default function CommentsThread({
         setComments(data.comments);
         setTotal(data.total);
         onCountChange?.(data.total);
+        scrollToEnd(false);
       })
       .catch(() => active && toast({ title: t('comment_load_error'), variant: 'destructive' }))
       .finally(() => active && setLoading(false));
@@ -131,6 +144,7 @@ export default function CommentsThread({
       setComments(prev => [...prev, data]);
       bumpTotal(total + 1);
       setCommentText('');
+      scrollToEnd(true);
     } catch {
       toast({ title: t('comment_send_error'), variant: 'destructive' });
     } finally {
@@ -152,7 +166,10 @@ export default function CommentsThread({
 
   return (
     <div className={className}>
-      <div className={scroll ? 'space-y-3 overflow-y-auto pr-1 flex-1 min-h-0' : 'space-y-3'}>
+      <div
+        ref={listRef}
+        className={scroll ? 'space-y-3 overflow-y-auto overscroll-contain pe-1 flex-1 min-h-0' : 'space-y-3'}
+      >
         {hasMore && (
           <button
             onClick={loadPrevious}
@@ -169,7 +186,31 @@ export default function CommentsThread({
         ) : comments.length === 0 ? (
           <p className="text-xs text-muted-foreground text-center py-2">{t('no_comments')}</p>
         ) : (
-          comments.map(c => (
+          app ? comments.map(c => {
+            const canDelete = c.username === currentUser?.username || currentUser?.role === 'admin';
+            return (
+              <div key={c.id} className="flex items-start gap-2 motion-safe:animate-tab-in">
+                <Avatar name={c.username} small />
+                <div className="min-w-0 max-w-[85%]">
+                  <div className="bg-muted rounded-2xl rounded-ss-md px-3.5 py-2">
+                    <p className="text-[13px] font-bold text-foreground leading-tight">{c.username}</p>
+                    <CommentText text={c.comment_text} />
+                  </div>
+                  <div className="flex items-center gap-3 px-3 mt-1 text-[11px] text-muted-foreground">
+                    <span>{timeAgo(c.created_at, t)}</span>
+                    {canDelete && (
+                      <button
+                        onClick={() => handleDelete(c.id)}
+                        className="font-semibold hover:text-destructive active:text-destructive py-1"
+                      >
+                        {t('delete')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          }) : comments.map(c => (
             <div key={c.id} className="flex items-start gap-2.5">
               <Avatar name={c.username} />
               <div className="flex-1 min-w-0 bg-muted/50 rounded-md px-3 py-2">
@@ -194,6 +235,27 @@ export default function CommentsThread({
         )}
       </div>
 
+      {app ? (
+        <form onSubmit={handleComment} className="flex items-center gap-2 pt-3 mt-2 border-t border-border">
+          <Avatar name={currentUser?.username} small />
+          <input
+            ref={inputRef}
+            value={commentText}
+            onChange={e => setCommentText(e.target.value)}
+            placeholder={t('comment_placeholder')}
+            enterKeyHint="send"
+            className="flex-1 min-w-0 h-11 bg-muted rounded-full px-4 text-sm outline-none focus:ring-2 focus:ring-primary/40 placeholder:text-muted-foreground"
+          />
+          <button
+            type="submit"
+            aria-label={t('submit')}
+            disabled={submitting || !commentText.trim()}
+            className="w-11 h-11 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0 disabled:opacity-40 active:scale-90 transition-transform"
+          >
+            <Send size={18} className="rtl:-scale-x-100" />
+          </button>
+        </form>
+      ) : (
       <form onSubmit={handleComment} className="flex items-center gap-2 pt-3">
         <Avatar name={currentUser?.username} />
         <div className="flex-1 flex items-center gap-2 bg-muted/50 rounded-full px-4 py-2 border border-border">
@@ -213,6 +275,7 @@ export default function CommentsThread({
           </button>
         </div>
       </form>
+      )}
     </div>
   );
 }

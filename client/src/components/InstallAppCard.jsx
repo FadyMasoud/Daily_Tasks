@@ -13,9 +13,9 @@ export default function InstallAppCard() {
   if (!canInstall && !showIOSHint) return null;
 
   return (
-    <div className="mt-5 rounded-md border border-border bg-background/60 p-3">
+    <div className="mt-5 rounded-2xl border border-border bg-card p-3">
       <div className="flex items-center gap-3">
-        <img src="/icons/icon-192.png" alt="" className="w-10 h-10 rounded-md shrink-0" />
+        <img src="/icons/icon-192.png" alt="" className="w-10 h-10 rounded-xl shrink-0" />
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-foreground">{t('install_title')}</p>
           <p className="text-xs text-muted-foreground">{t('install_desc')}</p>
@@ -23,7 +23,7 @@ export default function InstallAppCard() {
         <button
           type="button"
           onClick={() => (canInstall ? install() : setIosOpen(o => !o))}
-          className="shrink-0 flex items-center gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-md px-3 py-2 text-xs transition-colors"
+          className="shrink-0 flex items-center gap-1.5 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold rounded-xl px-3.5 py-2.5 text-xs active:scale-95 transition-transform"
         >
           <Download size={13} />
           {t('install_button')}

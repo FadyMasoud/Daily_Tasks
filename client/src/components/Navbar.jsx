@@ -1,8 +1,7 @@
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
-import { useToast } from './ui/toast';
-import { useConfirm } from './ui/confirm-dialog';
+import { useTheme, useLanguageToggle, useLogout } from '../hooks/useAppSettings';
 import {
   Sun, Moon, LogOut, BookOpen, CalendarDays, Menu, X,
   ListChecks, Upload, Inbox, Newspaper, History, Users, User,
@@ -12,44 +11,15 @@ import { useState, useEffect } from 'react';
 
 export default function Navbar() {
   const { t, i18n } = useTranslation();
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
+  const { user } = useAuth();
   const location = useLocation();
-  const { toast } = useToast();
-  const { confirm } = useConfirm();
-  const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark');
+  const [dark, setDark] = useTheme();
+  const toggleLang = useLanguageToggle();
+  const handleLogout = useLogout();
   const [menuOpen, setMenuOpen] = useState(false);
-
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', dark);
-    localStorage.setItem('theme', dark ? 'dark' : 'light');
-  }, [dark]);
 
   // Close mobile menu on route change
   useEffect(() => { setMenuOpen(false); }, [location.pathname]);
-
-  const toggleLang = () => {
-    const next = i18n.language === 'ar' ? 'en' : 'ar';
-    i18n.changeLanguage(next);
-    localStorage.setItem('lang', next);
-    document.documentElement.setAttribute('dir', next === 'ar' ? 'rtl' : 'ltr');
-    document.documentElement.setAttribute('lang', next);
-  };
-
-  const handleLogout = async () => {
-    const ok = await confirm({
-      type: 'logout',
-      title: t('confirm_logout_title'),
-      message: t('confirm_logout_msg'),
-      confirmLabel: t('logout'),
-      cancelLabel: t('cancel'),
-    });
-    if (!ok) return;
-    const name = user?.username;
-    logout();
-    toast({ title: t('toast_logout', { name }), description: t('toast_logout_desc') });
-    navigate('/login');
-  };
 
   const adminLinks = [
     { to: '/admin/tasks',       label: t('task_list'),   icon: <ListChecks size={19} /> },
@@ -60,9 +30,9 @@ export default function Navbar() {
   ];
 
   const userLinks = [
-    { to: '/user/calendar', label: t('nav_calendar'), icon: <CalendarDays size={19} /> },
-    { to: '/user/tasks',    label: t('my_tasks'),     icon: <BookOpen size={19} /> },
     { to: '/user/feed',     label: t('nav_feed'),     icon: <Newspaper size={19} /> },
+    { to: '/user/tasks',    label: t('my_tasks'),     icon: <BookOpen size={19} /> },
+    { to: '/user/calendar', label: t('nav_calendar'), icon: <CalendarDays size={19} /> },
     { to: '/user/history',  label: t('history'),      icon: <History size={19} /> },
   ];
 
@@ -77,7 +47,7 @@ export default function Navbar() {
 
           {/* Brand */}
           <Link
-            to={user?.role === 'admin' ? '/admin/tasks' : '/user/tasks'}
+            to={user?.role === 'admin' ? '/admin/tasks' : '/user/feed'}
             className="flex items-center gap-2 font-bold text-primary tracking-wide shrink-0"
           >
             <BookOpen size={18} />

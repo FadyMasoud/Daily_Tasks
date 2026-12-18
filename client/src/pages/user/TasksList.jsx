@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
@@ -6,65 +6,18 @@ import { Input } from '../../components/ui/input';
 import { Select } from '../../components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { useToast } from '../../components/ui/toast';
+import Paginator from '../../components/Paginator';
+import BottomSheet from '../../components/mobile/BottomSheet';
+import { ProgressCard, NextReadingCard, TaskSearch, AppTaskCard, TaskSkeleton } from '../../components/mobile/TaskParts';
 import useMediaQuery from '../../hooks/useMediaQuery';
+import usePagedList, { useInfiniteScroll } from '../../hooks/usePagedList';
+import { useOnTasksChanged } from '../../hooks/useAppSettings';
 import {
   CheckCircle2, Lock, BookOpen, CalendarSearch,
   MessageSquare, X, Search, ChevronDown,
 } from 'lucide-react';
 
 const PAGE_SIZE = 6;
-
-// ── Paginator ─────────────────────────────────────────────────
-function Paginator({ page, total, pageSize, onPageChange }) {
-  const totalPages = Math.ceil(total / pageSize);
-  if (totalPages <= 1) return null;
-
-  const getPages = () => {
-    if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
-    const pages = [1];
-    if (page > 3) pages.push('…');
-    for (let i = Math.max(2, page - 1); i <= Math.min(totalPages - 1, page + 1); i++) pages.push(i);
-    if (page < totalPages - 2) pages.push('…');
-    pages.push(totalPages);
-    return pages;
-  };
-
-  return (
-    <div className="flex items-center justify-center gap-1 mt-8 flex-wrap" dir="ltr">
-      <button
-        onClick={() => onPageChange(page - 1)}
-        disabled={page === 1}
-        className="px-3 py-2 border border-border text-sm text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-      >
-        ‹
-      </button>
-      {getPages().map((p, i) =>
-        p === '…' ? (
-          <span key={`e${i}`} className="px-1 text-muted-foreground text-sm select-none">…</span>
-        ) : (
-          <button
-            key={p}
-            onClick={() => onPageChange(p)}
-            className={`min-w-[38px] py-2 border text-sm font-medium transition-colors ${
-              p === page
-                ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-border hover:bg-accent text-foreground'
-            }`}
-          >
-            {p}
-          </button>
-        )
-      )}
-      <button
-        onClick={() => onPageChange(page + 1)}
-        disabled={page === Math.ceil(total / pageSize)}
-        className="px-3 py-2 border border-border text-sm text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-      >
-        ›
-      </button>
-    </div>
-  );
-}
 
 // ── Task card (sharp, classic) ────────────────────────────────
 function TaskCard({ task, isAr, t, onClick, sc }) {
@@ -77,8 +30,8 @@ function TaskCard({ task, isAr, t, onClick, sc }) {
       onClick={() => onClick(task)}
       disabled={task.locked}
       title={task.locked ? t('complete_previous') : ''}
-      className={`group text-start flex flex-col h-full min-w-0 bg-card border border-border border-s-[3px] shadow-sm transition-shadow ${sc.accent} ${
-        task.locked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:shadow-md'
+      className={`group text-start flex flex-col h-full min-w-0 bg-card border border-border border-s-[3px] shadow-sm rounded-lg lg:rounded-none transition-[box-shadow,transform] ${sc.accent} ${
+        task.locked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:shadow-md active:scale-[0.98]'
       }`}
     >
       <div className="p-4 flex flex-col flex-1 min-w-0">
@@ -136,26 +89,45 @@ export default function UserTasksList() {
   const { toast } = useToast();
   const isAr = i18n.language === 'ar';
 
-  const [tasks, setTasks]             = useState([]);
-  const [loading, setLoading]         = useState(true);
   const [answerModal, setAnswerModal] = useState(null);
   const [answers, setAnswers]         = useState([]);
   const [query, setQuery]             = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all'); // all | completed | incomplete
   const [dateFrom, setDateFrom]       = useState('');
   const [dateTo, setDateTo]           = useState('');
-  const [page, setPage]               = useState(1);
   const [filtersOpen, setFiltersOpen] = useState(false); // mobile-only collapse
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const isLargeScreen = useMediaQuery('(min-width: 1024px)');
-  const sentinelRef = useRef(null);
 
+  // Wait until typing pauses before asking the server.
   useEffect(() => {
-    axios.get('/api/tasks')
-      .then(({ data }) => setTasks(data))
-      .catch(() => toast({ title: t('error'), variant: 'destructive' }))
-      .finally(() => setLoading(false));
-  }, []);
+    const id = setTimeout(() => setDebouncedQuery(query.trim()), 300);
+    return () => clearTimeout(id);
+  }, [query]);
+
+  // Tasks come from the server one page at a time, already filtered and sorted
+  // newest first: numbered pages on large screens, load-on-scroll on phones.
+  const fetchPage = useCallback(async (page, limit) => {
+    const params = { page, limit };
+    if (debouncedQuery)          params.q = debouncedQuery;
+    if (statusFilter !== 'all')  params.status = statusFilter;
+    if (dateFrom)                params.from = dateFrom;
+    if (dateTo)                  params.to = dateTo;
+    const { data } = await axios.get('/api/tasks', { params });
+    return { items: data.tasks, total: data.total, extra: data.stats };
+  }, [debouncedQuery, statusFilter, dateFrom, dateTo]);
+
+  const list = usePagedList(fetchPage, {
+    pageSize: PAGE_SIZE,
+    infinite: !isLargeScreen,
+    resetKey: [debouncedQuery, statusFilter, dateFrom, dateTo].join('|'),
+    onError: () => toast({ title: t('error'), variant: 'destructive' }),
+  });
+  const { items: displayed, total: filteredTotal, loading, loadingMore, hasMore } = list;
+  const sentinelRef = useInfiniteScroll(list.loadMore, hasMore && !loadingMore, displayed.length);
+
+  // After answering a task elsewhere, show its new status here.
+  useOnTasksChanged(list.reload);
 
   const openCompletedModal = async (task) => {
     try {
@@ -173,74 +145,17 @@ export default function UserTasksList() {
     navigate(`/user/tasks/${task.id}`);
   };
 
-  // Sort newest first (by scheduled_at, fallback created_at)
-  const sorted = useMemo(() =>
-    [...tasks].sort((a, b) => {
-      const da = a.scheduled_at || a.created_at;
-      const db = b.scheduled_at || b.created_at;
-      return new Date(db) - new Date(da);
-    }),
-  [tasks]);
+  const changePage = (p) => {
+    list.goToPage(p);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
-  // Search + status + date filters
-  const filtered = useMemo(() => {
-    let result = sorted;
-    const q = query.trim().toLowerCase();
-    if (q) result = result.filter(t =>
-      [t.title, t.title_ar, t.description, t.description_ar]
-        .some(v => v && v.toLowerCase().includes(q))
-    );
-    if (statusFilter === 'completed')  result = result.filter(t => t.submitted);
-    if (statusFilter === 'incomplete') result = result.filter(t => !t.submitted);
-    if (dateFrom) result = result.filter(t =>
-      t.scheduled_at && new Date(t.scheduled_at) >= new Date(dateFrom)
-    );
-    if (dateTo) result = result.filter(t =>
-      t.scheduled_at && new Date(t.scheduled_at) <= new Date(dateTo + 'T23:59:59')
-    );
-    return result;
-  }, [sorted, query, statusFilter, dateFrom, dateTo]);
-
-  const resetView = () => { setPage(1); setVisibleCount(PAGE_SIZE); };
   const hasFilters = query || statusFilter !== 'all' || dateFrom || dateTo;
   const activeFilterCount = [query, statusFilter !== 'all', dateFrom, dateTo].filter(Boolean).length;
-  const clearAll = () => { setQuery(''); setStatusFilter('all'); setDateFrom(''); setDateTo(''); resetView(); };
+  const clearAll = () => { setQuery(''); setStatusFilter('all'); setDateFrom(''); setDateTo(''); };
 
-  const paginated = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE;
-    return filtered.slice(start, start + PAGE_SIZE);
-  }, [filtered, page]);
-
-  const infiniteSlice = useMemo(() =>
-    filtered.slice(0, visibleCount),
-  [filtered, visibleCount]);
-
-  const hasMoreToScroll = visibleCount < filtered.length;
-
-  // Infinite scroll (small screens)
-  useEffect(() => {
-    if (isLargeScreen || loading) return;
-    const el = sentinelRef.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      entries => {
-        if (entries[0].isIntersecting) {
-          setVisibleCount(c => Math.min(c + PAGE_SIZE, filtered.length));
-        }
-      },
-      { rootMargin: '200px' }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [isLargeScreen, loading, filtered.length, hasMoreToScroll]);
-
-  const displayed = isLargeScreen ? paginated : infiniteSlice;
-
-  // Stats
-  const stats = useMemo(() => ({
-    total:     tasks.length,
-    completed: tasks.filter(t => t.submitted).length,
-  }), [tasks]);
+  // Stats (over all of the user's tasks, not just the filtered ones)
+  const stats = list.extra || { total: 0, completed: 0 };
   const incomplete = stats.total - stats.completed;
   const pct = stats.total ? Math.round((stats.completed / stats.total) * 100) : 0;
 
@@ -269,7 +184,80 @@ export default function UserTasksList() {
     };
   };
 
-  if (loading) return <div className="py-16 text-center text-muted-foreground">{t('loading')}</div>;
+  const answerTitle = answerModal ? (isAr && answerModal.title_ar ? answerModal.title_ar : answerModal.title) : '';
+  const answerList = (
+    <div className="space-y-4">
+      {answers.map((ans, i) => (
+        <div key={i} className="space-y-1.5">
+          <p className="text-sm font-semibold text-foreground">
+            {isAr && ans.question_ar ? ans.question_ar : ans.question_text}
+          </p>
+          <p className="text-sm bg-muted px-3.5 py-3 rounded-xl text-foreground leading-relaxed whitespace-pre-wrap">
+            {ans.answer_text}
+          </p>
+        </div>
+      ))}
+    </div>
+  );
+
+  // ── Phones & tablets: app layout ──
+  if (!isLargeScreen) return (
+    <div className="space-y-4">
+      <ProgressCard stats={stats} isAr={isAr} />
+
+      {!hasFilters && (
+        <NextReadingCard task={stats.next} isAr={isAr} onStart={task => navigate(`/user/tasks/${task.id}`)} />
+      )}
+
+      <TaskSearch
+        isAr={isAr} stats={stats}
+        query={query} setQuery={setQuery}
+        statusFilter={statusFilter} setStatusFilter={setStatusFilter}
+        dateFrom={dateFrom} setDateFrom={setDateFrom}
+        dateTo={dateTo} setDateTo={setDateTo}
+      />
+
+      <div className="flex items-baseline justify-between px-1 pt-1">
+        <h2 className="font-bold text-foreground">{hasFilters ? (isAr ? 'نتائج البحث' : 'Results') : (isAr ? 'كل القراءات' : 'All readings')}</h2>
+        {!loading && <span className="text-xs text-muted-foreground">{filteredTotal} {isAr ? 'قراءة' : 'readings'}</span>}
+      </div>
+
+      {loading && displayed.length === 0 ? (
+        <div className="space-y-2.5"><TaskSkeleton /><TaskSkeleton /><TaskSkeleton /></div>
+      ) : filteredTotal === 0 ? (
+        <div className="text-center py-14 px-6 text-muted-foreground bg-card border border-dashed border-border rounded-2xl">
+          <CalendarSearch size={44} className="mx-auto mb-3 opacity-30" />
+          <p className="text-sm">
+            {hasFilters ? (isAr ? 'لا توجد قراءات مطابقة للبحث' : 'No readings match your search') : t('no_tasks')}
+          </p>
+          {hasFilters && (
+            <button onClick={clearAll} className="mt-4 h-10 px-5 rounded-full bg-primary text-primary-foreground text-sm font-bold active:scale-95 transition-transform">
+              {isAr ? 'مسح البحث' : 'Clear search'}
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className={`grid grid-cols-1 sm:grid-cols-2 gap-2.5 transition-opacity ${loading ? 'opacity-60' : ''}`}>
+          {displayed.map(task => (
+            <AppTaskCard key={task.id} task={task} isAr={isAr} t={t} onOpen={handleCardClick} />
+          ))}
+        </div>
+      )}
+
+      {hasMore ? (
+        <div ref={sentinelRef}>{loadingMore && <TaskSkeleton />}</div>
+      ) : displayed.length > PAGE_SIZE && (
+        <p className="py-4 text-center text-xs text-muted-foreground">{t('end_of_list')}</p>
+      )}
+
+      <BottomSheet open={!!answerModal} onClose={() => setAnswerModal(null)} title={answerTitle}>
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4">{answerList}</div>
+      </BottomSheet>
+    </div>
+  );
+
+  // ── Large screens: classic layout ──
+  if (loading && !list.extra) return <div className="py-16 text-center text-muted-foreground">{t('loading')}</div>;
 
   return (
     <div>
@@ -277,8 +265,8 @@ export default function UserTasksList() {
       <header className="mb-4 sm:mb-6">
         <div className="flex items-end justify-between gap-3 flex-wrap">
           <div>
-            <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-foreground">{t('my_tasks')}</h1>
-            <p className="hidden sm:block text-sm text-muted-foreground mt-1">{subtitle}</p>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">{t('my_tasks')}</h1>
+            <p className="text-sm text-muted-foreground mt-1">{subtitle}</p>
           </div>
           {stats.total > 0 && (
             <p className="text-xs sm:text-sm text-muted-foreground">
@@ -299,7 +287,7 @@ export default function UserTasksList() {
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-6 lg:items-start">
         {/* Cards */}
         <div className="lg:order-1">
-          {filtered.length === 0 ? (
+          {filteredTotal === 0 && !loading ? (
             <div className="text-center py-20 text-muted-foreground border border-dashed border-border">
               <CalendarSearch size={40} className="mx-auto mb-3 opacity-30" />
               <p className="text-sm">
@@ -315,7 +303,7 @@ export default function UserTasksList() {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className={`grid grid-cols-1 sm:grid-cols-2 gap-3 lg:gap-4 transition-opacity ${loading ? 'opacity-60' : ''}`}>
                 {displayed.map(task => (
                   <TaskCard
                     key={task.id}
@@ -330,25 +318,25 @@ export default function UserTasksList() {
 
               {isLargeScreen ? (
                 <Paginator
-                  page={page}
-                  total={filtered.length}
-                  pageSize={PAGE_SIZE}
-                  onPageChange={setPage}
+                  page={list.page}
+                  totalPages={list.totalPages}
+                  onPageChange={changePage}
+                  disabled={loading}
                 />
-              ) : (
-                hasMoreToScroll && (
-                  <div ref={sentinelRef} className="py-6 text-center text-sm text-muted-foreground">
-                    {t('loading')}
-                  </div>
-                )
+              ) : hasMore ? (
+                <div ref={sentinelRef} className="py-6 text-center text-sm text-muted-foreground">
+                  {t('loading')}
+                </div>
+              ) : displayed.length > PAGE_SIZE && (
+                <p className="py-6 text-center text-xs text-muted-foreground">{t('end_of_list')}</p>
               )}
             </>
           )}
         </div>
 
         {/* Search / filter panel — right side on desktop, top on mobile */}
-        <aside className="order-first lg:order-2 mb-6 lg:mb-0 lg:sticky lg:top-6">
-          <div className="border border-border bg-card shadow-sm">
+        <aside className="order-first lg:order-2 mb-4 lg:mb-0 lg:sticky lg:top-6">
+          <div className="border border-border bg-card shadow-sm rounded-lg lg:rounded-none overflow-hidden">
             {/* Header — a tappable bar on mobile, static title on desktop */}
             <button
               type="button"
@@ -382,7 +370,7 @@ export default function UserTasksList() {
                 <Input
                   type="text"
                   value={query}
-                  onChange={e => { setQuery(e.target.value); resetView(); }}
+                  onChange={e => setQuery(e.target.value)}
                   placeholder={isAr ? 'ابحث في القراءات...' : 'Search tasks...'}
                   className="rounded-none"
                 />
@@ -395,7 +383,7 @@ export default function UserTasksList() {
                 </label>
                 <Select
                   value={statusFilter}
-                  onChange={e => { setStatusFilter(e.target.value); resetView(); }}
+                  onChange={e => setStatusFilter(e.target.value)}
                   className="rounded-none"
                 >
                   <option value="all">{isAr ? `الكل (${stats.total})` : `All (${stats.total})`}</option>
@@ -412,7 +400,7 @@ export default function UserTasksList() {
                 <Input
                   type="date"
                   value={dateFrom}
-                  onChange={e => { setDateFrom(e.target.value); resetView(); }}
+                  onChange={e => setDateFrom(e.target.value)}
                   className="rounded-none"
                 />
               </div>
@@ -423,7 +411,7 @@ export default function UserTasksList() {
                 <Input
                   type="date"
                   value={dateTo}
-                  onChange={e => { setDateTo(e.target.value); resetView(); }}
+                  onChange={e => setDateTo(e.target.value)}
                   className="rounded-none"
                 />
               </div>
@@ -442,27 +430,14 @@ export default function UserTasksList() {
         </aside>
       </div>
 
-      {/* ── Answers modal ── */}
+      {/* ── Your answers ── */}
       <Dialog open={!!answerModal} onClose={() => setAnswerModal(null)}>
         <DialogContent onClose={() => setAnswerModal(null)} className="max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>
-              {answerModal && (isAr && answerModal.title_ar ? answerModal.title_ar : answerModal.title)}
-            </DialogTitle>
+            <DialogTitle>{answerTitle}</DialogTitle>
           </DialogHeader>
           <div className="h-0.5 bg-primary -mx-6 mb-4" />
-          <div className="space-y-4">
-            {answers.map((ans, i) => (
-              <div key={i} className="space-y-1.5">
-                <p className="text-sm font-semibold text-foreground">
-                  {isAr && ans.question_ar ? ans.question_ar : ans.question_text}
-                </p>
-                <p className="text-sm bg-muted px-3 py-2.5 text-foreground leading-relaxed">
-                  {ans.answer_text}
-                </p>
-              </div>
-            ))}
-          </div>
+          {answerList}
         </DialogContent>
       </Dialog>
     </div>
