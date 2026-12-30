@@ -1,5 +1,5 @@
 {
-  "app_title": "Daily Devotional",
+  "app_title": "Bible Devotional",
   "login": "Login",
   "register": "Register",
   "logout": "Logout",
@@ -74,7 +74,7 @@
   "light_mode": "Light mode",
   "language": "Language",
   "toast_hello": "Hello, {{name}}!",
-  "toast_hello_desc": "Welcome back to Daily Devotional",
+  "toast_hello_desc": "Welcome back to Bible Devotional",
   "toast_register_success": "Account created successfully!",
   "toast_register_desc": "Welcome, {{name}}! You are now logged in.",
   "toast_logout": "Goodbye, {{name}}!",

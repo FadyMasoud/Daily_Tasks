@@ -12,8 +12,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
       manifest: {
-        name: 'Bible Reading',
-        short_name: 'Bible Reading',
+        name: 'Bible Devotional',
+        short_name: 'Bible Devotional',
         description: 'Daily Bible reading and devotional tasks',
         lang: 'ar',
         dir: 'auto',
