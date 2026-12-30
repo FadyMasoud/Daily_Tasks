@@ -49,6 +49,11 @@ npm run dev
 - **Email**: admin@example.com
 - **Password**: Admin@1234
 
+## Deployment on a VPS (cheapest)
+
+One small Ubuntu server runs the app and MySQL together. Step-by-step guide (Arabic):
+[deploy/DEPLOY_VPS.md](deploy/DEPLOY_VPS.md) — `deploy/setup-server.sh` sets everything up, `deploy/update.sh` updates it.
+
 ## Deployment (Vercel + Aiven MySQL)
 
 The React build is served as static files and the Express API runs as one serverless
