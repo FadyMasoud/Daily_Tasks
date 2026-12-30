@@ -1,5 +1,5 @@
 const pool = require('../db');
-const { sendNewTaskEmail, sendReminderEmail } = require('../utils/mailer');
+const { sendNewTaskEmail, sendReminderEmail, processEmailQueue } = require('../utils/mailer');
 
 // Publish tasks whose time has come and email every user. Returns the count published.
 async function publishDueTasks() {
@@ -59,4 +59,4 @@ async function sendReminders() {
   return reminded;
 }
 
-module.exports = { publishDueTasks, sendReminders };
+module.exports = { publishDueTasks, sendReminders, processEmailQueue };

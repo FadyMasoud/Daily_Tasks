@@ -2,6 +2,7 @@ const express = require('express');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const pool = require('../db');
+const { sendNewUserToAdmins } = require('../utils/mailer');
 
 const router = express.Router();
 const SALT_ROUNDS = 12;
@@ -21,6 +22,8 @@ router.post('/register', async (req, res) => {
       [username, email, hash, language]
     );
     res.status(201).json({ pending: true, message: 'Account created — awaiting admin approval' });
+    // Let the admins know someone is waiting (never fails the registration).
+    sendNewUserToAdmins({ username, email }).catch(err => console.error('New-user email error:', err.message));
   } catch (err) {
     if (err.code === 'ER_DUP_ENTRY')
       return res.status(409).json({ message: 'Username or email already exists' });

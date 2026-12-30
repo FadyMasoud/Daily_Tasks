@@ -1,5 +1,5 @@
 const cron = require('node-cron');
-const { publishDueTasks, sendReminders } = require('./jobs');
+const { publishDueTasks, sendReminders, processEmailQueue } = require('./jobs');
 
 // Job 1: Publish tasks every minute
 cron.schedule('* * * * *', async () => {
@@ -7,6 +7,12 @@ cron.schedule('* * * * *', async () => {
     await publishDueTasks();
   } catch (err) {
     console.error('Publish cron error:', err.message);
+  }
+  // Send queued emails (new readings, reminders) within the hourly limit.
+  try {
+    await processEmailQueue();
+  } catch (err) {
+    console.error('Email queue error:', err.message);
   }
 });
 

@@ -1,6 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcrypt');
 const pool = require('../db');
+const { sendAccountActivated } = require('../utils/mailer');
 const auth = require('../middleware/auth');
 const adminOnly = require('../middleware/adminOnly');
 
@@ -170,6 +171,7 @@ router.patch('/users/:id', auth, adminOnly, async (req, res) => {
 
     if (!fields.length) return res.status(400).json({ message: 'No fields to update' });
 
+    const [[before]] = await pool.execute('SELECT active FROM users WHERE id = ?', [id]);
     values.push(id);
     await pool.execute(`UPDATE users SET ${fields.join(', ')} WHERE id = ?`, values);
     const [[user]] = await pool.execute(
@@ -178,6 +180,10 @@ router.patch('/users/:id', auth, adminOnly, async (req, res) => {
     );
     if (!user) return res.status(404).json({ message: 'User not found' });
     res.json(user);
+    // Approved just now → tell the user they can log in.
+    if (before && !before.active && user.active) {
+      sendAccountActivated(user).catch(err => console.error('Activation email error:', err.message));
+    }
   } catch (err) {
     if (err.code === 'ER_DUP_ENTRY')
       return res.status(409).json({ message: 'Username or email already exists' });

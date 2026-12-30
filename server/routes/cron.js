@@ -1,5 +1,5 @@
 const express = require('express');
-const { publishDueTasks, sendReminders } = require('../cron/jobs');
+const { publishDueTasks, sendReminders, processEmailQueue } = require('../cron/jobs');
 
 const router = express.Router();
 
@@ -15,7 +15,9 @@ function cronAuth(req, res, next) {
 router.get('/publish', cronAuth, async (_req, res) => {
   try {
     const published = await publishDueTasks();
-    res.json({ published });
+    // The same call also sends queued emails, so one external cron job (every few minutes) covers both.
+    const emails = await processEmailQueue();
+    res.json({ published, emails });
   } catch (err) {
     console.error('Publish cron error:', err.message);
     res.status(500).json({ message: 'Publish failed' });
@@ -26,7 +28,8 @@ router.get('/publish', cronAuth, async (_req, res) => {
 router.get('/reminders', cronAuth, async (_req, res) => {
   try {
     const reminded = await sendReminders();
-    res.json({ reminded });
+    const emails = await processEmailQueue();
+    res.json({ reminded, emails });
   } catch (err) {
     console.error('Reminder cron error:', err.message);
     res.status(500).json({ message: 'Reminders failed' });
